@@ -674,7 +674,7 @@ describe("flow mode", () => {
   it("shows last session under the set row", () => {
     state.current.sessions = [{ id: 7, workout_date: "2026-10-01", notes: "", created_at: "2026-10-01T12:00:00Z" }];
     state.current.sets = [8, 7].map((reps, index) => ({ id: 70 + index, session_id: 7, exercise_id: 1, set_number: index + 1, reps, weight: 95, is_warmup: 0, created_at: "2026-10-01T12:00:00Z" }));
-    expect(logger(renderFocus()).props.lastTime).toBe("Last time 95 × 8, 95 × 7 · 3 days ago");
+    expect(logger(renderFocus()).props.lastTime).toEqual({ ago: "3 days ago", sets: ["95 lb × 8", "95 lb × 7"] });
   });
 
   it("swaps the planned exercise out for today, or keeps it for later", () => {

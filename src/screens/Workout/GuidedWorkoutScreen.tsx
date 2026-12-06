@@ -306,8 +306,11 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   const partners = supersetSlots(workout, current.slotId).filter((slot) => slot.id !== current.slotId)
     .map((slot) => exercises.find((exercise) => exercise.id === slot.exerciseId)?.name ?? "Exercise");
   const lastTime = flowMode && recommendation?.latest?.sets.length
-    ? `Last time ${recommendation.latest.sets.map((set) => isBodyweightLoadType(loadType) && set.weight === 0 ? `${set.reps} reps`
-      : `${formatFlowLoad(Number(formatWeightInput(set.weight, unitSystem)))} × ${set.reps}`).join(", ")} · ${timeAgo(recommendation.latest.date, workout.workoutDate)}`
+    ? {
+      ago: timeAgo(recommendation.latest.date, workout.workoutDate),
+      sets: recommendation.latest.sets.map((set) => isBodyweightLoadType(loadType) && set.weight === 0 ? `Bodyweight × ${set.reps}`
+        : `${loadType === "bodyweight_plus_load" ? "+" : ""}${formatFlowLoad(Number(formatWeightInput(set.weight, unitSystem)))} ${flowWeightCaption().replace(" added", "")} × ${set.reps}`)
+    }
     : null;
   // Swapping offers the same muscle first, most recently trained first, with what you did then.
   const alternatives = useMemo(() => {
