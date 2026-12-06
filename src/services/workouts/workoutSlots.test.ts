@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createActiveWorkout, emptyActiveExercise, normalizeActiveWorkout } from "@/constants/activeWorkout";
-import { learnedTemplateExercises, normalizeTemplateExercises, templateExerciseKey, withTemplateExercises } from "@/services/workouts/templateExercises";
+import { learnedTemplateExercises, normalizeTemplateExercises, plannedTemplateExercises, templateExerciseKey, templateExerciseKeys, withTemplateExercises } from "@/services/workouts/templateExercises";
 import { appendWorkoutSlot, moveWorkoutSlot, nextPendingSlot, pairWorkoutSlots, removeWorkoutSlot, slotForChosenExercise, slotsFromTemplate, supersetNext, supersetSlots, unlinkWorkoutSlot, workoutSlotProgress } from "@/services/workouts/workoutSlots";
 import type { ActiveWorkout, CompletedWorkoutExercise, WorkoutSlot } from "@/types";
 
@@ -136,6 +136,21 @@ describe("template exercises", () => {
     expect(templateExerciseKey(["Triceps", "Chest"])).toBe(templateExerciseKey(["Chest", "Triceps"]));
     const stored = { [templateExerciseKey(["Chest", "Triceps"])]: [{ exerciseId: bench, machineProfileId: null }, { exerciseId: dip, machineProfileId: null }] };
     expect(withTemplateExercises({ id: "legacy-weekday:wed", label: "Wed", muscles: ["Chest", "Triceps"], exerciseIds: [], createdAt: null, updatedAt: null }, stored).exerciseIds).toEqual([bench, dip]);
+  });
+
+  it("let a weekday keep its own list, falling back to the list shared by its muscles", () => {
+    const shared = [{ exerciseId: bench, machineProfileId: null }];
+    const wednesday = [{ exerciseId: dip, machineProfileId: null }, { exerciseId: fly, machineProfileId: null }];
+    const stored = { [templateExerciseKey(["Chest", "Triceps"])]: shared, "day:wed": wednesday };
+    expect(plannedTemplateExercises(stored, ["Chest", "Triceps"], "legacy-weekday:wed")).toEqual(wednesday);
+    expect(plannedTemplateExercises(stored, ["Chest", "Triceps"], "legacy-weekday:sun")).toEqual(shared);
+    expect(plannedTemplateExercises(stored, ["Chest", "Triceps"], "chest-triceps")).toEqual(shared);
+    expect(withTemplateExercises({ id: "legacy-weekday:wed", label: "Wed", muscles: ["Chest", "Triceps"], exerciseIds: [], createdAt: null, updatedAt: null }, stored).exerciseIds).toEqual([dip, fly]);
+  });
+
+  it("remember a split day's workout under its muscles and its weekday", () => {
+    expect(templateExerciseKeys({ plannedMuscles: ["Triceps", "Chest"], templateId: "legacy-weekday:sun" })).toEqual([templateExerciseKey(["Chest", "Triceps"]), "day:sun"]);
+    expect(templateExerciseKeys({ plannedMuscles: ["Chest", "Triceps"], templateId: "chest-triceps" })).toEqual([templateExerciseKey(["Chest", "Triceps"])]);
   });
 
   it("learn the order exercises were done, keep planned ones not done, and forget removed ones", () => {

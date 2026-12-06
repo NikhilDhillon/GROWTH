@@ -18,7 +18,7 @@ import { projectTrainingPlan } from "@/domain/planning";
 import { todaySplitDay } from "@/constants/activeWorkout";
 import { workoutTemplates } from "@/constants/workoutTemplates";
 import { SplitEditorSheet } from "@/screens/Home/SplitEditorSheet";
-import { templateExerciseKey } from "@/services/workouts/templateExercises";
+import { plannedTemplateExercises } from "@/services/workouts/templateExercises";
 import { slotsFromTemplate } from "@/services/workouts/workoutSlots";
 import { dateToVancouverIso, formatShortDate } from "@/utils/date";
 import { dayName, nextTrainingDay, sameMuscles, scheduledDays } from "@/utils/schedule";
@@ -45,9 +45,9 @@ export function HomeScreen() {
   const templateExercises = useFitnessStore((state) => state.templateExercises) ?? {};
   const exercises = useFitnessStore((state) => state.exercises);
   // A friend's exercise that is no longer shared drops out of the plan rather than showing unnamed.
-  const plannedExercises = (muscles: readonly SplitMuscle[]) => (templateExercises[templateExerciseKey(muscles)] ?? [])
+  const plannedExercises = (muscles: readonly SplitMuscle[], templateId?: string) => plannedTemplateExercises(templateExercises, muscles, templateId)
     .filter((item) => exercises.some((exercise) => exercise.id === item.exerciseId));
-  const todayPlanCount = today?.muscles.length ? plannedExercises(today.muscles).length : 0;
+  const todayPlanCount = today?.muscles.length ? plannedExercises(today.muscles, `legacy-weekday:${today.key}`).length : 0;
   const reloadSavedWorkoutDraft = useFitnessStore((state) => state.reloadSavedWorkoutDraft);
   const currentUser = useFitnessStore((state) => state.currentUser);
   const saveTrainingSplit = useFitnessStore((state) => state.saveTrainingSplit);
@@ -97,7 +97,7 @@ export function HomeScreen() {
       return;
     }
     const next = pending ?? { accountId, optionId: option.id, workout: createActiveWorkout({ key: option.id, label: option.label, muscles: option.muscles }, option.label, option.id,
-      slotsFromTemplate(plannedExercises(option.muscles))) };
+      slotsFromTemplate(plannedExercises(option.muscles, option.id))) };
     attemptRef.current = next;
     setStartAttempt(next);
     startingRef.current = true;

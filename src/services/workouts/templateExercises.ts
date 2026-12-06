@@ -10,9 +10,34 @@ export function templateExerciseKey(muscles: readonly SplitMuscle[]) {
   return splitMuscles.filter((muscle) => muscles.includes(muscle)).join("+");
 }
 
-/** A template with the exercises remembered for its muscles; built-in templates otherwise have none. */
+/** The weekday a template stands for in the weekly split, or null for a built-in template. */
+export function templateWeekday(templateId?: string | null) {
+  const match = /^legacy-weekday:(mon|tue|wed|thu|fri|sat|sun)$/.exec(templateId ?? "");
+  return match ? match[1] : null;
+}
+
+/** A weekday's own list, so two days that train the same muscles can run different workouts. */
+export function weekdayTemplateExerciseKey(dayKey: string) {
+  return `day:${dayKey}`;
+}
+
+/** A weekday's own list wins; anything else uses the list shared by its muscles. */
+export function plannedTemplateExercises(stored: TemplateExercises, muscles: readonly SplitMuscle[], templateId?: string | null): TemplateExercise[] {
+  const day = templateWeekday(templateId);
+  return (day ? stored[weekdayTemplateExerciseKey(day)] : undefined) ?? stored[templateExerciseKey(muscles)] ?? [];
+}
+
+/** Where a finished workout is remembered: the list shared by its muscles and, for a split day, that day's own list. */
+export function templateExerciseKeys(workout: Pick<ActiveWorkout, "plannedMuscles" | "templateId">) {
+  const keys = [templateExerciseKey(workout.plannedMuscles)].filter(Boolean);
+  const day = templateWeekday(workout.templateId);
+  if (day) keys.push(weekdayTemplateExerciseKey(day));
+  return keys;
+}
+
+/** A template with the exercises remembered for it; built-in templates otherwise have none. */
 export function withTemplateExercises(template: WorkoutTemplate, stored: TemplateExercises): WorkoutTemplate {
-  const exercises = stored[templateExerciseKey(template.muscles)] ?? [];
+  const exercises = plannedTemplateExercises(stored, template.muscles, template.id);
   return { ...template, exerciseIds: exercises.map((exercise) => exercise.exerciseId) };
 }
 

@@ -98,7 +98,7 @@ type FitnessState = {
   updateActiveWorkout: (activeWorkout: ActiveWorkout) => Promise<void>;
   finishActiveWorkout: (summary?: CompletedGuidedWorkout) => Promise<void>;
   saveGuidedWorkoutPreferences: (preferences: GuidedWorkoutPreferences) => Promise<void>;
-  saveTemplateExercises: (key: string, exercises: TemplateExercise[]) => Promise<void>;
+  saveTemplateExercises: (keys: readonly string[], exercises: TemplateExercise[]) => Promise<void>;
   saveMachineProfile: (profile: MachineProfileDraft) => Promise<MachineProfile>;
   deleteMachineProfile: (profileId: string) => Promise<void>;
   setConfigWeight: (id: number, weightFactor: number) => Promise<void>;
@@ -633,11 +633,13 @@ export const useFitnessStore = create<FitnessState>((set, get) => ({
     const guidedWorkoutPreferences = await updateStoredGuidedWorkoutPreferences(preferences);
     set({ guidedWorkoutPreferences });
   },
-  saveTemplateExercises: async (key, exercises) => {
+  saveTemplateExercises: async (keys, exercises) => {
     const previous = get().templateExercises;
     const next = { ...previous };
-    if (exercises.length) next[key] = exercises;
-    else delete next[key];
+    for (const key of keys) {
+      if (exercises.length) next[key] = exercises;
+      else delete next[key];
+    }
     set({ templateExercises: next });
     try {
       set({ templateExercises: await saveStoredTemplateExercises(next) });

@@ -37,7 +37,7 @@ import { flowLoadGhost } from "@/services/workouts/loadGhost";
 import { flowLoadStep, loadStepChoices, loadStepKey } from "@/services/workouts/loadStep";
 import { latestSession, shortAgo, timeAgo } from "@/services/workouts/lastPerformance";
 import { clearRestAlert, primeRestAlerts, showRestAlert } from "@/services/workouts/restAlerts";
-import { learnedTemplateExercises, sameTemplateExercises, templateExerciseKey } from "@/services/workouts/templateExercises";
+import { learnedTemplateExercises, sameTemplateExercises, templateExerciseKeys } from "@/services/workouts/templateExercises";
 import { appendWorkoutSlot, moveWorkoutSlot, pairWorkoutSlots, removeWorkoutSlot, slotForChosenExercise, supersetNext, supersetSlots, unlinkWorkoutSlot, workoutSlotProgress } from "@/services/workouts/workoutSlots";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { ActiveWorkout, ActiveWorkoutExerciseDraft, CompletedGuidedWorkout, Exercise, LoggedSetDraft, MachineProfile, UnitSystem, WorkoutRest, WorkoutSession, WorkoutSet, WorkoutSlot } from "@/types";
@@ -556,10 +556,11 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
 
   /** The template learns today's exercises and order. The workout itself is already saved, so this cannot fail it. */
   async function rememberTemplateExercises(finished: ActiveWorkout) {
-    const key = templateExerciseKey(finished.plannedMuscles);
     const learned = learnedTemplateExercises(finished);
-    if (!key || !learned.length || sameTemplateExercises(learned, useFitnessStore.getState().templateExercises?.[key] ?? [])) return;
-    try { await saveTemplateExercises(key, learned); }
+    const stored = useFitnessStore.getState().templateExercises ?? {};
+    const keys = templateExerciseKeys(finished).filter((key) => !sameTemplateExercises(learned, stored[key] ?? []));
+    if (!keys.length || !learned.length) return;
+    try { await saveTemplateExercises(keys, learned); }
     catch { useFitnessStore.setState({ operationNotice: "Workout saved. Its exercise list could not be remembered for next time." }); }
   }
 
