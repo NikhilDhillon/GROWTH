@@ -60,8 +60,8 @@ type Props = {
   onLogLast?: () => void;
   /** Drop the waiting sets, so the set just done was the last. */
   onEndExercise?: () => void;
-  /** What you did last time, faint under the set row. */
-  lastTime?: string | null;
+  /** What you did last time, under the set row: when, and each working set, e.g. "95 × 8". */
+  lastTime?: { ago: string; sets: readonly string[] } | null;
   /** The weight dial's step choices; picking one is remembered. */
   stepChoices?: readonly number[];
   onStepChange?: (step: number) => void;
@@ -327,6 +327,8 @@ export function FlowSetLogger(props: Props) {
   const onHub = resting ? props.onSkipRest : row !== null ? () => { confirmHaptic(); props.onLog(); } : undefined;
   let working = 0;
   const setNames = sets.map((set) => set.isWarmup ? "Warm-up" : `Set ${++working}`);
+  // Last session lists working sets only, so the dialed row lines up with it by its working-set number.
+  const workingOrdinal = row === null || sets[row]?.isWarmup ? null : sets.slice(0, row).filter((set) => !set.isWarmup).length;
   const restCaption = !rest ? "" : rest.next ? `next ${rest.next}` : rest.nextExercise ? `next: ${rest.nextExercise}` : "rest";
   const canHold = Boolean(props.onLogLast) && row !== null && !resting && !editing;
   const showStep = turning && !editing && Boolean(props.stepChoices?.length && props.onStepChange);
@@ -365,7 +367,17 @@ export function FlowSetLogger(props: Props) {
           <Plus size={15} color={palette.muted} />
         </Pressable>}
       </View>
-      {props.lastTime ? <Body numberOfLines={1} style={styles.lastTime}>{props.lastTime}</Body> : null}
+      {props.lastTime ? <View accessibilityLabel={`Last time, ${props.lastTime.ago}: ${props.lastTime.sets.map((text, index) => `set ${index + 1} ${text}`).join(", ")}`} style={styles.last}>
+        <Body style={styles.lastLabel}>LAST TIME <Body style={styles.lastAgo}>· {props.lastTime.ago}</Body></Body>
+        {props.lastTime.sets.map((text, index) => {
+          const now = index === workingOrdinal;
+          const passed = workingOrdinal !== null ? index < workingOrdinal : row === null;
+          return <View key={index} style={[styles.lastRow, now && styles.lastRowNow, passed && styles.lastRowPassed]}>
+            <Body style={[styles.lastRowSet, now && styles.lastRowTextNow]}>Set {index + 1}</Body>
+            <Body style={[styles.lastRowValue, now && styles.lastRowTextNow]}>{text}</Body>
+          </View>;
+        })}
+      </View> : null}
 
       {props.onNote || props.machine ? <View style={styles.noteRow}>
         {props.onNote ? <Pressable accessibilityRole="button" accessibilityLabel={props.note?.trim() ? `Note: ${props.note.trim()}. Edit note` : "Add a note"} disabled={disabled}
@@ -626,7 +638,15 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   pillPlus: { paddingHorizontal: spacing.md, borderStyle: "dashed" },
   pillAdd: { borderStyle: "dashed", paddingHorizontal: spacing.md },
   pillAddText: { color: palette.ink, fontSize: 13, fontWeight: "700" },
-  lastTime: { color: palette.muted, fontSize: 12, textAlign: "center", marginTop: -spacing.xs },
+  last: { alignSelf: "center", width: 240, maxWidth: "100%", gap: 2 },
+  lastLabel: { color: palette.muted, fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textAlign: "center", marginBottom: 4 },
+  lastAgo: { color: palette.muted, fontSize: 11, fontWeight: "500", letterSpacing: 0 },
+  lastRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 30, paddingHorizontal: spacing.md, borderRadius: 8, borderWidth: 1, borderColor: "transparent" },
+  lastRowNow: { borderColor: palette.border, backgroundColor: palette.surfaceAlt },
+  lastRowPassed: { opacity: 0.4 },
+  lastRowSet: { color: palette.muted, fontSize: 13, fontWeight: "600" },
+  lastRowValue: { color: palette.muted, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  lastRowTextNow: { color: palette.ink, fontWeight: "700" },
   hero: { minHeight: 112, alignItems: "center", justifyContent: "center" },
   heroFill: { flex: 1 },
   heroValues: { flexDirection: "row", alignItems: "flex-start", justifyContent: "center", gap: spacing.md },
