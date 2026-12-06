@@ -1,0 +1,66 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`flow mode layout on phones > matches the planned layout per phone for the Lat Pulldown screen 1`] = `
+{
+  "Android compact": {
+    "blocks": "pills:36 lastTime:50 note:40 hero:91 dial:232",
+    "dial": "328x232",
+    "ghostHeight": 0,
+    "lastTime": "compact",
+    "numberSize": 68,
+    "total": 497,
+    "viewport": {
+      "height": 500,
+      "width": 328,
+    },
+  },
+  "iPhone 13 mini": {
+    "blocks": "pills:36 lastTime:114 note:40 hero:91 dial:243",
+    "dial": "343x243",
+    "ghostHeight": 0,
+    "lastTime": "full",
+    "numberSize": 68,
+    "total": 572,
+    "viewport": {
+      "height": 612,
+      "width": 343,
+    },
+  },
+  "iPhone 15 Pro": {
+    "blocks": "pills:36 lastTime:114 note:40 hero:91 dial:255",
+    "dial": "361x255",
+    "ghostHeight": 0,
+    "lastTime": "full",
+    "numberSize": 68,
+    "total": 584,
+    "viewport": {
+      "height": 643,
+      "width": 361,
+    },
+  },
+  "iPhone 15 Pro Max": {
+    "blocks": "pills:36 lastTime:114 note:40 hero:203 dial:282",
+    "dial": "398x282",
+    "ghostHeight": 100,
+    "lastTime": "full",
+    "numberSize": 68,
+    "total": 723,
+    "viewport": {
+      "height": 723,
+      "width": 398,
+    },
+  },
+  "iPhone SE (3rd gen)": {
+    "blocks": "pills:36 lastTime:50 note:40 hero:91 dial:243",
+    "dial": "343x243",
+    "ghostHeight": 0,
+    "lastTime": "compact",
+    "numberSize": 68,
+    "total": 508,
+    "viewport": {
+      "height": 531,
+      "width": 343,
+    },
+  },
+}
+`;

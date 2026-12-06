@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { calculatePlateCounts, LoadedBar, plateVisuals } from "@/components/LoadedBar";
 import type { PlateWeight } from "@/constants/plates";
+import { ghostScale } from "@/services/workouts/flowLayout";
 import { FlowLoadGhostKind, standingPlates } from "@/services/workouts/loadGhost";
 import { createThemedStyles } from "@/utils/themedStyles";
 
@@ -18,8 +19,13 @@ const plateGap = 2.5;
  * plates standing on the floor. It shows the settled load only, dims while the
  * wheel spins, and bumps when the load changes.
  */
-export function FlowLoadGhost({ visual, load, dimmed }: { visual: FlowLoadGhostKind; load: number; dimmed: boolean }) {
+export function FlowLoadGhost({ visual, load, dimmed, maxHeight }: {
+  visual: FlowLoadGhostKind; load: number; dimmed: boolean;
+  /** On a short screen the picture scales down to this height (and never up). */
+  maxHeight?: number;
+}) {
   const { palette, styles } = useStyles();
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   const bump = useRef(new Animated.Value(0)).current;
   const tip = useRef(new Animated.Value(1)).current;
   const shown = useRef(load);
@@ -38,14 +44,23 @@ export function FlowLoadGhost({ visual, load, dimmed }: { visual: FlowLoadGhostK
     ]).start();
   }, [bump, tip, dimmed, load, native]);
   const lift = bump.interpolate({ inputRange: [0, 1], outputRange: [0, -5] });
+  const scale = ghostScale(natural?.height ?? 0, maxHeight);
+  // Scaling keeps the layout box, so the box is sized to the scaled picture and the picture pulled up into it.
+  const box = natural && scale < 1 ? { width: natural.width * scale, height: natural.height * scale } : null;
+  const fit = natural && scale < 1 ? { transform: [{ translateX: -natural.width * (1 - scale) / 2 }, { translateY: -natural.height * (1 - scale) / 2 }, { scale }] } : null;
 
   return (
-    <View pointerEvents="none" style={styles.ghost}>
+    <View pointerEvents="none" style={[styles.ghost, box, maxHeight !== undefined && !natural && styles.measuring]}>
+      <View style={[styles.fit, box && styles.fitScaled, fit]} onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setNatural((now) => now && now.width === width && now.height === height ? now : { width, height });
+      }}>
       <Animated.View style={[styles.picture, dimmed && styles.dimmed, { transform: [{ translateY: lift }] }]}>
         {visual.kind === "barbell" ? <LoadedBar counts={calculatePlateCounts(String(load), String(visual.barWeight))} tint={palette.ink} />
           : visual.kind === "stack" ? <Stack load={load} plateSize={visual.plateSize} plates={visual.plates} />
           : <StandingPlates load={load} tip={tip} />}
       </Animated.View>
+      </View>
       {/* Fades the lower part into the page at full strength, so the picture never sits behind the numbers. */}
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 10 10">
         <Defs>
@@ -110,7 +125,10 @@ function StandingPlates({ load, tip }: { load: number; tip: Animated.Value }) {
 }
 
 const useStyles = createThemedStyles(() => StyleSheet.create({
-  ghost: { alignSelf: "center", alignItems: "center", marginBottom: 16 },
+  ghost: { alignSelf: "center", alignItems: "center", marginBottom: 12 },
+  fit: { alignItems: "center" },
+  fitScaled: { position: "absolute", left: 0, top: 0 },
+  measuring: { opacity: 0 },
   picture: { opacity: 0.16 },
   dimmed: { opacity: 0.05 },
   stack: { width: stackWidth, alignItems: "center", position: "relative" },

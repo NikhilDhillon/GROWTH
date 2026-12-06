@@ -14,6 +14,7 @@ import { Body, Label, SectionTitle, Title } from "@/components/Text";
 import { SetComposerTarget, VisualSetComposer } from "@/components/VisualSetComposer";
 import { FlowSetLogger } from "@/components/FlowSetLogger";
 import { FocusShell } from "@/components/FocusShell";
+import { focusChrome } from "@/services/workouts/flowLayout";
 import { HoldButton } from "@/components/HoldButton";
 import { PlanChip, PlanChips } from "@/components/PlanChips";
 import { emptyActiveExercise, splitMuscleToExerciseMuscle } from "@/constants/activeWorkout";
@@ -1501,7 +1502,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   focusCenter: { flex: 1, justifyContent: "center", gap: spacing.md },
   focusMeta: { color: palette.muted, fontSize: 15, lineHeight: 21 },
   focusScroll: { gap: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xl },
-  focusTitle: { alignItems: "center", marginTop: spacing.sm, marginBottom: spacing.xl, alignSelf: "center", maxWidth: "100%" },
+  focusTitle: { alignItems: "center", marginTop: focusChrome.titleTop, marginBottom: focusChrome.titleBottom, alignSelf: "center", maxWidth: "100%" },
   focusTitleGrouped: { marginBottom: spacing.md },
   focusTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, maxWidth: "100%" },
   focusSuperset: { color: palette.muted, fontSize: 13, fontWeight: "700", marginTop: 2 },
@@ -1516,7 +1517,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   altRow: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, paddingHorizontal: spacing.md },
   altRowBorder: { borderTopWidth: 1, borderTopColor: palette.border },
   altName: { color: palette.ink, fontSize: 15, fontWeight: "700", flexShrink: 1 },
-  focusTitleText: { color: palette.ink, fontSize: 22, fontWeight: "800", textAlign: "center", flexShrink: 1 },
+  focusTitleText: { color: palette.ink, fontSize: 22, lineHeight: focusChrome.titleLine, fontWeight: "800", textAlign: "center", flexShrink: 1 },
   focusLink: { minHeight: 40, alignItems: "center", justifyContent: "center" },
   focusLinkText: { color: palette.muted, fontSize: 14, fontWeight: "700", textDecorationLine: "underline" },
   focusSheet: { gap: spacing.md },

@@ -14,6 +14,7 @@ import { restLimits } from "@/constants/guidedWorkout";
 import { isLoggedSet } from "@/services/workouts/setCapture";
 import type { FlowLoadGhostKind } from "@/services/workouts/loadGhost";
 import { angleAt, angleDelta, dialPoint, flowDial, FlowRing, maxRoll, ringAt, ringPath, rolledValue, settledRoll } from "@/services/workouts/flowDial";
+import { dialLabelFit, flowMetrics, planFlowLayout } from "@/services/workouts/flowLayout";
 import type { LoggedSetDraft } from "@/types";
 import { confirmHaptic, tickHaptic } from "@/utils/haptics";
 import { createThemedStyles } from "@/utils/themedStyles";
@@ -123,6 +124,8 @@ export function FlowSetLogger(props: Props) {
   const [stepOpen, setStepOpen] = useState(false);
   const [hold, setHold] = useState(0);
   const holdFrame = useRef<number | null>(null);
+  const [area, setArea] = useState<{ width: number; height: number } | null>(null);
+  const [pillsHeight, setPillsHeight] = useState<number>(flowMetrics.pillRow);
 
   const scale = width / frameWidth;
   const resting = Boolean(rest);
@@ -262,8 +265,8 @@ export function FlowSetLogger(props: Props) {
         const nearness = Math.max(0, 1 - Math.abs(angle) / degreesPerStep);
         const point = dialPoint(middle, angle);
         const label = ring === "reps" ? String(value) : formatLoad(value);
-        // Loads like 152.5 are set smaller so neighbours never touch.
-        const fit = label.length >= 5 ? 0.8 : 1;
+        // Long loads like 152.5 or 1000 are set smaller so neighbours never touch.
+        const fit = dialLabelFit(label);
         marks.push(<SvgText key={`${ring}-${index}`} x={point.x} y={point.y + 5 + 2 * nearness} textAnchor="middle" fontFamily={dialFont}
           fill={nearness > 0.5 ? palette.ink : palette.muted} fontSize={(13 + 6 * nearness) * fit} fontWeight={nearness > 0.5 ? "800" : "600"}>
           {label}
@@ -334,10 +337,26 @@ export function FlowSetLogger(props: Props) {
   const showStep = turning && !editing && Boolean(props.stepChoices?.length && props.onStepChange);
   const stepChoices = props.stepChoices ?? [];
   const steps = stepChoices.includes(weightStep) ? stepChoices : [...stepChoices, weightStep].sort((a, b) => a - b);
+  // Filling the screen, every block gets a height from the plan so nothing overlaps on short phones.
+  const plan = fill && area ? planFlowLayout({
+    width: area.width, height: area.height, pillsHeight, lastTimeRows: props.lastTime?.sets.length ?? 0,
+    hasNoteRow: Boolean(props.onNote || props.machine), hasGhost: Boolean(props.loadGhost), editing, stepsOpen: showStep && stepOpen,
+    weightText: formatLoad(weight), repsText: String(reps)
+  }) : null;
+  const lastRows = props.lastTime?.sets ?? [];
+  // Collapsed, last time keeps only the row matching the set on the dial.
+  const lastFocus = Math.min(lastRows.length - 1, workingOrdinal ?? (row === null ? lastRows.length - 1 : 0));
+  const showGhost = Boolean(props.loadGhost) && (!plan || plan.ghostHeight > 0);
 
   return (
-    <View style={[styles.wrap, fill && styles.fill]}>
-      <View style={styles.pills}>
+    <View style={[styles.wrap, fill && styles.fill]} onLayout={fill ? (event) => {
+      const { width: w, height: h } = event.nativeEvent.layout;
+      setArea((now) => now && now.width === w && now.height === h ? now : { width: w, height: h });
+    } : undefined}>
+      <View style={styles.pills} onLayout={(event) => {
+        const h = Math.round(event.nativeEvent.layout.height);
+        setPillsHeight((now) => now === h ? now : h);
+      }}>
         {sets.map((set, index) => {
           if (isLoggedSet(set)) {
             const open = editing && index === row;
@@ -370,6 +389,7 @@ export function FlowSetLogger(props: Props) {
       {props.lastTime ? <View accessibilityLabel={`Last time, ${props.lastTime.ago}: ${props.lastTime.sets.map((text, index) => `set ${index + 1} ${text}`).join(", ")}`} style={styles.last}>
         <Body style={styles.lastLabel}>LAST TIME <Body style={styles.lastAgo}>· {props.lastTime.ago}</Body></Body>
         {props.lastTime.sets.map((text, index) => {
+          if (plan?.lastTime === "compact" && index !== lastFocus) return null;
           const now = index === workingOrdinal;
           const passed = workingOrdinal !== null ? index < workingOrdinal : row === null;
           return <View key={index} style={[styles.lastRow, now && styles.lastRowNow, passed && styles.lastRowPassed]}>
@@ -379,7 +399,7 @@ export function FlowSetLogger(props: Props) {
         })}
       </View> : null}
 
-      {props.onNote || props.machine ? <View style={styles.noteRow}>
+      {(props.onNote || props.machine) && (!plan || plan.noteRow) ? <View style={styles.noteRow}>
         {props.onNote ? <Pressable accessibilityRole="button" accessibilityLabel={props.note?.trim() ? `Note: ${props.note.trim()}. Edit note` : "Add a note"} disabled={disabled}
           onPress={props.onNote} style={pressableFeedback(styles.note)}>
           {props.note?.trim() ? null : <Plus size={14} color={palette.muted} />}
@@ -393,18 +413,20 @@ export function FlowSetLogger(props: Props) {
       </View> : null}
 
       {rest ? <RestWatch rest={rest} caption={restCaption} disabled={disabled} onAddSet={() => props.onAddSet(false)} onEnd={props.onEndExercise} onAdjust={props.onAdjustRest} /> : null}
-      {rest ? null : <View accessibilityLiveRegion="polite" style={[styles.hero, fill && styles.heroFill]}>
+      {rest ? null : <View accessibilityLiveRegion="polite" style={[styles.hero, fill && styles.heroFill, plan && styles.heroPlanned]}>
         {row === null ? <View style={styles.heroBlock}>
           <Body style={styles.heroDone}>{status ?? `${loggedCount} ${loggedCount === 1 ? "set" : "sets"} logged`}</Body>
         </View> : <View style={styles.heroBlock}>
-          {props.loadGhost ? <FlowLoadGhost visual={props.loadGhost} load={settledLoad.current}
+          {props.loadGhost && showGhost ? <FlowLoadGhost visual={props.loadGhost} load={settledLoad.current} maxHeight={plan?.ghostHeight}
             dimmed={activeRing === "weight" || coasting.current === "weight"} /> : null}
           {editing ? <Body style={styles.heroCaption}>Fixing {setNames[row ?? 0]?.toLowerCase()}</Body> : null}
           <View style={styles.heroValues}>
           {(["weight", "reps"] as const).map((ring, index) => {
             const text = ring === "weight" ? formatLoad(weight) : String(reps);
-            const numberStyle = [styles.heroNumber, fill && styles.heroNumberFill, activeRing && activeRing !== ring && styles.heroDimmed];
-            return [index ? <Body key="times" style={[styles.heroTimes, fill && styles.heroTimesFill]}>×</Body> : null,
+            const sized = plan ? { fontSize: plan.numberSize, lineHeight: plan.numberLineHeight } : null;
+            const numberStyle = [styles.heroNumber, fill && styles.heroNumberFill, sized, activeRing && activeRing !== ring && styles.heroDimmed];
+            return [index ? <Body key="times" style={[styles.heroTimes, fill && styles.heroTimesFill,
+              plan && { fontSize: plan.timesSize, lineHeight: plan.numberLineHeight }]}>×</Body> : null,
               <View key={ring} style={styles.heroBlock}>
                 {typing?.ring === ring ? numberField(ring, [...numberStyle, styles.heroInput], ring === "reps" ? "Reps" : `Weight in ${weightCaption}`)
                   : <Pressable accessibilityRole="button" accessibilityLabel={ring === "reps" ? `${reps} reps. Type reps` : `${text} ${weightCaption}. Type a weight`}
@@ -443,7 +465,7 @@ export function FlowSetLogger(props: Props) {
         <Body style={styles.skipText}>Skip rest</Body>
       </Pressable> : <View
         ref={dialRef}
-        style={[styles.dial, { height: scale ? frameHeight * scale : frameHeight }, disabled && styles.disabled]}
+        style={[styles.dial, plan && { width: plan.dialWidth, alignSelf: "center" }, { height: plan ? plan.dialHeight : scale ? frameHeight * scale : frameHeight }, disabled && styles.disabled]}
         onLayout={(event) => setWidth(Math.max(1, event.nativeEvent.layout.width))}
         onStartShouldSetResponder={(event) => {
           if (!turning) return false;
@@ -639,9 +661,9 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   pillAdd: { borderStyle: "dashed", paddingHorizontal: spacing.md },
   pillAddText: { color: palette.ink, fontSize: 13, fontWeight: "700" },
   last: { alignSelf: "center", width: 240, maxWidth: "100%", gap: 2 },
-  lastLabel: { color: palette.muted, fontSize: 11, fontWeight: "700", letterSpacing: 0.8, textAlign: "center", marginBottom: 4 },
-  lastAgo: { color: palette.muted, fontSize: 11, fontWeight: "500", letterSpacing: 0 },
-  lastRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 30, paddingHorizontal: spacing.md, borderRadius: 8, borderWidth: 1, borderColor: "transparent" },
+  lastLabel: { color: palette.muted, fontSize: 11, lineHeight: 14, fontWeight: "700", letterSpacing: 0.8, textAlign: "center", marginBottom: 4 },
+  lastAgo: { color: palette.muted, fontSize: 11, lineHeight: 14, fontWeight: "500", letterSpacing: 0 },
+  lastRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", height: 30, paddingHorizontal: spacing.md, borderRadius: 8, borderWidth: 1, borderColor: "transparent" },
   lastRowNow: { borderColor: palette.border, backgroundColor: palette.surfaceAlt },
   lastRowPassed: { opacity: 0.4 },
   lastRowSet: { color: palette.muted, fontSize: 13, fontWeight: "600" },
@@ -649,6 +671,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   lastRowTextNow: { color: palette.ink, fontWeight: "700" },
   hero: { minHeight: 112, alignItems: "center", justifyContent: "center" },
   heroFill: { flex: 1 },
+  heroPlanned: { minHeight: 0, overflow: "hidden" },
   heroValues: { flexDirection: "row", alignItems: "flex-start", justifyContent: "center", gap: spacing.md },
   heroBlock: { alignItems: "center" },
   heroNumber: { color: palette.ink, fontSize: 56, lineHeight: 62, fontWeight: "800", letterSpacing: -1.5, fontVariant: ["tabular-nums"] },
@@ -657,7 +680,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   heroTimes: { color: palette.muted, fontSize: 32, lineHeight: 62 },
   heroTimesFill: { lineHeight: 74 },
   heroDone: { color: palette.ink, fontSize: 24, lineHeight: 30, fontWeight: "800", textAlign: "center" },
-  heroCaption: { color: palette.muted, fontSize: 13 },
+  heroCaption: { color: palette.muted, fontSize: 13, lineHeight: 17 },
   heroInput: { minWidth: 96, textAlign: "center", padding: 0, borderBottomWidth: 2, borderColor: palette.ink },
   steps: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs },
   stepPill: { minHeight: 32, paddingHorizontal: spacing.md, justifyContent: "center" },
@@ -676,9 +699,10 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   hub: { position: "absolute", backgroundColor: palette.ink, alignItems: "center", justifyContent: "center" },
   hubText: { color: palette.surface, fontSize: 17, fontWeight: "900" },
   ringTarget: { position: "absolute", backgroundColor: "transparent" },
-  noteRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.xs },
-  note: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 36, maxWidth: "100%", paddingHorizontal: spacing.md },
-  machine: { borderRadius: 999, backgroundColor: palette.surfaceAlt, minHeight: 30, maxWidth: 200 },
+  // One line always: a long note or machine name shortens instead of wrapping.
+  noteRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs, height: 36 },
+  note: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 36, flexShrink: 1, paddingHorizontal: spacing.md },
+  machine: { borderRadius: 999, backgroundColor: palette.surfaceAlt, minHeight: 30, maxWidth: "48%", flexShrink: 0 },
   noteText: { color: palette.muted, fontSize: 13, fontWeight: "600", flexShrink: 1 },
   noteTextFilled: { color: palette.ink, fontWeight: "500" },
   watchArea: { flex: 1, alignItems: "center", justifyContent: "center" },

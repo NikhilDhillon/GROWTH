@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 
 import { Body } from "@/components/Text";
+import { focusChrome } from "@/services/workouts/flowLayout";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
@@ -46,9 +47,9 @@ export function FocusShell({ startedAt, now, position, closeLabel = "Workout opt
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
-  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingTop: spacing.sm, minHeight: 52 },
+  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingTop: spacing.sm, minHeight: focusChrome.bar },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt },
   clock: { color: palette.muted, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
   position: { minWidth: 36, textAlign: "right", color: palette.muted, fontSize: 14, fontWeight: "700" },
-  content: { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center", paddingHorizontal: spacing.lg, paddingBottom: spacing.md }
+  content: { flex: 1, width: "100%", maxWidth: focusChrome.maxContentWidth, alignSelf: "center", paddingHorizontal: focusChrome.contentPaddingX, paddingBottom: focusChrome.contentPaddingBottom }
 }));

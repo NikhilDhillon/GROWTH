@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 
@@ -28,7 +28,8 @@ export function BottomSheet({ title, eyebrow, closeLabel, onClose, disabled = fa
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [480, 0] });
   const label = closeLabel ?? `Close ${title}`;
   return (
-    <View style={styles.layer}>
+    // On iOS the keyboard would cover a sheet anchored to the bottom, so the sheet rides up with it.
+    <KeyboardAvoidingView style={styles.layer} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Animated.View style={[styles.backdrop, { opacity: progress }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
@@ -45,7 +46,7 @@ export function BottomSheet({ title, eyebrow, closeLabel, onClose, disabled = fa
         </View>
         <View style={styles.content}>{children}</View>
       </Animated.View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
