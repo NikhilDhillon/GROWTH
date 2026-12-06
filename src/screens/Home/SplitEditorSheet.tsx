@@ -12,6 +12,7 @@ import { dayName, sameMuscles } from "@/utils/schedule";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
+import { keyboardDismissProps } from "@/utils/keyboard";
 
 /**
  * Edits a draft of the weekly split. Nothing is written until Save, which also
@@ -45,7 +46,7 @@ export function SplitEditorSheet({ days, todayKey, syncedFriendNames, onSave, on
 
   return (
     <BottomSheet eyebrow="Weekly split" title="Edit your split" closeLabel="Close split editor" disabled={isSaving} onClose={onClose}>
-      <ScrollView contentContainerStyle={styles.dayList} style={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.dayList} style={styles.scroll} {...keyboardDismissProps}>
         {draft.map((day) => {
           const isOpen = openDayKey === day.key;
           const saved = days.find((item) => item.key === day.key);

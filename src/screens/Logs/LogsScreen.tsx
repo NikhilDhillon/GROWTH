@@ -264,6 +264,7 @@ export function LogsScreen() {
               value={set.weight}
               onChangeText={(weight) => updateEditingSet(index, "weight", weight)}
               keyboardType="decimal-pad"
+              returnKeyType="done"
               inputMode="decimal"
               placeholder={loadPlaceholder(loadType, editingWorkout.unitSystem)}
             />
@@ -272,6 +273,7 @@ export function LogsScreen() {
               value={set.reps}
               onChangeText={(reps) => updateEditingSet(index, "reps", reps)}
               keyboardType="number-pad"
+              returnKeyType="done"
               inputMode="numeric"
               placeholder="reps"
             />
@@ -379,7 +381,7 @@ export function LogsScreen() {
         <>
           <View style={styles.searchField}>
             <Search size={17} color={palette.muted} />
-            <TextInput accessibilityLabel="Search exercise history" value={query} onChangeText={setQuery} placeholder="Search exercises" placeholderTextColor={palette.muted}
+            <TextInput accessibilityLabel="Search exercise history" value={query} onChangeText={setQuery} placeholder="Search exercises" placeholderTextColor={palette.muted} returnKeyType="search"
               autoCapitalize="none" autoCorrect={false} style={styles.searchInput} />
             {query ? <Pressable accessibilityLabel="Clear search" hitSlop={touchHitSlop} onPress={() => setQuery("")} style={pressableFeedback(styles.rowAction)}><X size={16} color={palette.muted} /></Pressable> : null}
           </View>

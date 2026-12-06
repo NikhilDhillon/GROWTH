@@ -34,6 +34,7 @@ import { FlowWorkoutScreen, GuidedWorkoutScreen } from "@/screens/Workout/Guided
 import { WorkoutSummaryScreen } from "@/screens/Workout/WorkoutSummaryScreen";
 import { appLinking, navigationSection, routeTitles } from "@/navigation/appNavigation";
 import type { AppRouteName, PrimaryRouteName, RootStackParamList } from "@/navigation/appNavigation";
+import { keyboardScrollProps } from "@/utils/keyboard";
 
 type CurrentRouteName = AppRouteName;
 type NavIcon = ComponentType<{ color: string; size: number }>;
@@ -319,7 +320,7 @@ function AppSidebar({ activeRouteName, onNavigate }: { activeRouteName: CurrentR
   return <SafeAreaView style={styles.sidebarSafe} edges={["top", "left", "bottom"]}>
     <View style={styles.sidebar}>
       <View style={styles.sidebarHeader}><LogoMark size={32} /><Text style={styles.sidebarBrand}>GROWTH</Text></View>
-      <ScrollView contentContainerStyle={styles.sidebarList} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.sidebarList} {...keyboardScrollProps} showsVerticalScrollIndicator={false}>
         {primaryRoutes.map((destination) => <DestinationButton key={destination.key} destination={destination} selected={section === destination.name} onNavigate={onNavigate} />)}
         <Text style={styles.sidebarGroup}>More</Text>
         {moreRoutes.map((destination) => <DestinationButton key={destination.key} destination={destination} selected={destination.name === activeRouteName && !destination.params} onNavigate={onNavigate} />)}

@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
+import { keyboardScrollProps } from "@/utils/keyboard";
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const { palette, styles } = useStyles();
@@ -14,10 +15,9 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       {scroll ? (
         <ScrollView
           contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
+          {...keyboardScrollProps}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
-          {...(Platform.OS === "ios" ? { keyboardDismissMode: "interactive" as const } : null)}
         >
           {content}
         </ScrollView>

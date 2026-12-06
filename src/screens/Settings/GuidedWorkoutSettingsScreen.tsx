@@ -185,7 +185,7 @@ function PreferenceField({ label, value, onChange }: { label: string; value: num
   return (
     <View style={styles.preferenceField}>
       <Label>{label}</Label>
-      <TextInput style={styles.preferenceInput} value={String(value)} onChangeText={onChange} inputMode="numeric" />
+      <TextInput style={styles.preferenceInput} value={String(value)} onChangeText={onChange} inputMode="numeric" returnKeyType="done" />
     </View>
   );
 }

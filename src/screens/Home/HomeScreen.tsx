@@ -26,6 +26,7 @@ import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 import { formatElapsedWorkoutTime } from "@/utils/workout";
+import { keyboardDismissProps } from "@/utils/keyboard";
 
 export function HomeScreen() {
   const { palette, styles } = useStyles();
@@ -218,7 +219,7 @@ export function HomeScreen() {
 
       <Modal visible={showWorkoutPicker} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowWorkoutPicker(false)}>
         <BottomSheet eyebrow="Start workout" title="What are you training?" closeLabel="Close workout picker" disabled={isStarting} onClose={() => setShowWorkoutPicker(false)}>
-          <ScrollView contentContainerStyle={styles.workoutList} style={{ flexShrink: 1 }}>
+          <ScrollView contentContainerStyle={styles.workoutList} style={{ flexShrink: 1 }} {...keyboardDismissProps}>
             {workoutOptions.map((option) => (
               <Pressable
                 key={option.id}

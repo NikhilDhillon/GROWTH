@@ -22,6 +22,7 @@ import { deleteWithConfirmation } from "@/utils/deletion";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback } from "@/utils/touch";
+import { keyboardDismissProps } from "@/utils/keyboard";
 
 export function BodyMeasurementsScreen({ progressTabs }: { progressTabs?: ReactNode }) {
   const { palette, styles } = useStyles();
@@ -93,7 +94,7 @@ export function BodyMeasurementsScreen({ progressTabs }: { progressTabs?: ReactN
       <Modal transparent visible={opened !== null} animationType="none" statusBarTranslucent onRequestClose={closeChart}>
         {opened ? (
           <BottomSheet eyebrow="Tape" title={openedLabel} closeLabel="Back to all body parts" onClose={closeChart}>
-            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
               {series.length > 1 ? <View style={styles.sideRow}>{series.map((item) => <Pressable key={item.channel} accessibilityRole="button" accessibilityState={{ selected: activeSeries?.channel === item.channel }} onPress={() => setOpened({ ...opened, channel: item.channel })} style={pressableFeedback([styles.side, activeSeries?.channel === item.channel && styles.sideActive])}><Body numberOfLines={1} style={[styles.sideText, activeSeries?.channel === item.channel && styles.sideTextActive]}>{channelName(item.channel)}</Body></Pressable>)}</View> : null}
               {activeSeries ? <LineGraph key={activeSeries.channel} points={activeSeries.points.filter((point) => rangedIds.has(point.checkInId)).map((point) => ({
                 key: `check-in:${point.checkInId}:${activeSeries.channel}`, date: point.date, label: formatCompactDate(point.date),

@@ -145,7 +145,7 @@ export function RecordScreen() {
           </Pressable>
           <View style={styles.weightField}>
             <TextInput accessibilityLabel={`Bodyweight in ${weightUnit}`} value={weightValue} onChangeText={changeWeight} editable={!saving}
-              keyboardType="decimal-pad" inputMode="decimal" placeholder="0.0" placeholderTextColor={palette.muted} selectTextOnFocus style={styles.weightInput} />
+              keyboardType="decimal-pad" inputMode="decimal" returnKeyType="done" placeholder="0.0" placeholderTextColor={palette.muted} selectTextOnFocus style={styles.weightInput} />
             <Body style={styles.weightUnit}>{weightUnit}</Body>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Increase by 0.1 ${weightUnit}`} disabled={saving} hitSlop={touchHitSlop} onPress={() => step(0.1)} style={pressableFeedback(styles.stepButton)}>

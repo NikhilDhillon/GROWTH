@@ -210,6 +210,7 @@ export function VisualSetComposer({
                       onChangeText={(weight) => updateSet(index, { weight })}
                       keyboardType="decimal-pad"
                       inputMode="decimal"
+                      returnKeyType="done"
                       placeholder={targetDisplay || "Weight"}
                     />
                     <Body style={styles.unitText}>{unitSystem}</Body>
@@ -229,6 +230,7 @@ export function VisualSetComposer({
                       onChangeText={(reps) => updateSet(index, { reps })}
                       keyboardType="number-pad"
                       inputMode="numeric"
+                      returnKeyType="done"
                       placeholder={target?.targetReps ? `${target.targetReps}` : "reps"}
                     />
                     <Pressable disabled={disabled || readOnlyValues} accessibilityLabel={`Increase reps for set ${index + 1}`} hitSlop={touchHitSlop} onPress={() => adjustReps(index, 1)} style={pressableFeedback([styles.repsStepButton, compact && styles.repsStepButtonCompact])}>
@@ -358,11 +360,11 @@ function BarbellEditor({
       <View style={styles.editorInputRow}>
         <View style={styles.editorField}>
           <Label>Target (lb)</Label>
-          <TextInput editable={!disabled} accessibilityLabel="Target total load in pounds" style={[styles.input, styles.editorInput]} value={totalLoad} onChangeText={onTotalLoad} keyboardType="decimal-pad" inputMode="decimal" />
+          <TextInput editable={!disabled} accessibilityLabel="Target total load in pounds" style={[styles.input, styles.editorInput]} value={totalLoad} onChangeText={onTotalLoad} keyboardType="decimal-pad" inputMode="decimal" returnKeyType="done" />
         </View>
         <View style={styles.editorField}>
           <Label>Bar (lb)</Label>
-          <TextInput editable={!disabled} accessibilityLabel="Bar weight in pounds" style={[styles.input, styles.editorInput]} value={barWeight} onChangeText={onBarWeight} keyboardType="decimal-pad" inputMode="decimal" />
+          <TextInput editable={!disabled} accessibilityLabel="Bar weight in pounds" style={[styles.input, styles.editorInput]} value={barWeight} onChangeText={onBarWeight} keyboardType="decimal-pad" inputMode="decimal" returnKeyType="done" />
         </View>
       </View>
       <View style={styles.quickButtons}>

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { KeyRound, LogIn, UserPlus } from "lucide-react-native";
 
 import { LogoMark } from "@/components/LogoMark";
@@ -102,7 +102,8 @@ export function AuthScreen({ forcePasswordUpdate = false, onPasswordUpdated }: {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    // Screen scrolls the form clear of the keyboard and hides it on a tap or drag outside the fields.
+    <View style={styles.keyboard}>
       <Screen scroll>
         <View style={styles.hero}>
           <View style={styles.brandRow}>
@@ -179,7 +180,7 @@ export function AuthScreen({ forcePasswordUpdate = false, onPasswordUpdated }: {
           </Pressable>
         ) : null}
       </Screen>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -55,7 +55,7 @@ export function SearchableExercisePicker({ exercises, selectedId, onSelect, labe
     <View style={styles.searchField}>
       <Search size={17} color={palette.muted} />
       <TextInput editable={!disabled} accessibilityLabel={`Search ${label.toLowerCase()}s`} value={query} onChangeText={setQuery}
-        placeholder="Search by name or muscle" placeholderTextColor={palette.muted} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+        placeholder="Search by name or muscle" placeholderTextColor={palette.muted} returnKeyType="search" autoCapitalize="none" autoCorrect={false} style={styles.input} />
     </View>
     {showingSuggestions ? <Body style={styles.sectionLabel}>{suggestedLabel}</Body> : null}
     <View style={styles.list}>

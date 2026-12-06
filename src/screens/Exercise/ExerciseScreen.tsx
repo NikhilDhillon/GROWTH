@@ -38,6 +38,7 @@ export function ExerciseScreen() {
             value={query}
             onChangeText={setQuery}
             placeholder="Search exercises"
+            returnKeyType="search"
             autoCapitalize="none"
             autoCorrect={false}
           />

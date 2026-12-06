@@ -47,6 +47,7 @@ import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { formatBodyWeight, formatWeight, formatWeightInput, weightFromStorageUnit, weightToStorageUnit } from "@/utils/units";
 import { createEmptyPlateCounts, formatElapsedWorkoutTime } from "@/utils/workout";
 import { createRequestId } from "@/utils/requestId";
+import { keyboardDismissProps, keyboardScrollProps } from "@/utils/keyboard";
 
 const planBuilderSuggestions = 12;
 
@@ -788,7 +789,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
         </Pressable>
       </View>;
     } else if (needsPlan) {
-      body = <ScrollView contentContainerStyle={styles.focusScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      body = <ScrollView contentContainerStyle={styles.focusScroll} {...keyboardScrollProps} showsVerticalScrollIndicator={false}>
         {planBuilder}
         <Pressable accessibilityRole="button" onPress={() => setExerciseSheet(true)} style={pressableFeedback(styles.focusLink)}>
           <Body style={styles.focusLinkText}>Or choose one exercise at a time</Body>
@@ -910,7 +911,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
         </Modal>
         <Modal visible={exerciseSheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setExerciseSheet(false)}>
           <BottomSheet title="Exercises" onClose={() => setExerciseSheet(false)}>
-            <ScrollView style={{ maxHeight: windowHeight * 0.72 }} contentContainerStyle={styles.focusSheet} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
               {progress.length ? planStrip : null}
               {selectedExercise && !pendingSave ? <View style={styles.swapCard}>
                 <Body style={styles.swapText}>{loggedSetCount
@@ -942,7 +943,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
         </Modal>
         <Modal visible={machineSheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setMachineSheet(false)}>
           <BottomSheet title="Machine" eyebrow={exerciseName} closeLabel="Done" onClose={() => setMachineSheet(false)}>
-            <ScrollView style={{ maxHeight: windowHeight * 0.72 }} contentContainerStyle={styles.focusSheet} keyboardShouldPersistTaps="handled">
+            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps}>
               <Body style={styles.planMeta}>The machine sets the weight stack picture and the dial's step. Each machine keeps its own history.</Body>
               {selectedExercise ? <MachineProfilePanel profiles={exerciseMachineProfiles} selectedProfileId={current.machineProfileId} exerciseId={selectedExercise.id}
                 exerciseName={selectedExercise.name} unitSystem={unitSystem} lastLoad={lastMachineLoad}
@@ -988,7 +989,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     <View style={styles.planSearch}>
       <Search size={17} color={palette.muted} />
       <TextInput accessibilityLabel="Search all exercises" value={planQuery} onChangeText={setPlanQuery} editable={!recordingLocked}
-        placeholder="Not listed? Search by name or muscle" placeholderTextColor={palette.muted} autoCapitalize="none" autoCorrect={false} style={styles.planSearchInput} />
+        placeholder="Not listed? Search by name or muscle" placeholderTextColor={palette.muted} returnKeyType="search" autoCapitalize="none" autoCorrect={false} style={styles.planSearchInput} />
       {planQuery ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={touchHitSlop} onPress={() => setPlanQuery("")} style={pressableFeedback(styles.planSearchClear)}>
         <X size={16} color={palette.muted} />
       </Pressable> : null}
@@ -1521,6 +1522,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   focusLink: { minHeight: 40, alignItems: "center", justifyContent: "center" },
   focusLinkText: { color: palette.muted, fontSize: 14, fontWeight: "700", textDecorationLine: "underline" },
   focusSheet: { gap: spacing.md },
+  sheetScroll: { flexShrink: 1 },
   focusNote: { minHeight: 110, textAlignVertical: "top", paddingTop: spacing.sm },
   planSearch: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: 12, backgroundColor: palette.surface },
   planSearchInput: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 16, color: palette.ink },
