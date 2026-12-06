@@ -120,6 +120,23 @@ export function profileAppliesToExercise(profile: MachineProfile | null | undefi
   return profile.exerciseIds.length === 0 || profile.exerciseIds.includes(exerciseId);
 }
 
+/**
+ * Tags that belong to an exercise: ones created on it or used for it (its exerciseIds, which
+ * saving a set keeps up to date), plus any tag a logged session of it was recorded with.
+ * The selected tag always stays listed so the current choice never disappears.
+ */
+export function machineProfilesForExercise(
+  profiles: MachineProfile[],
+  exerciseId: number | null | undefined,
+  history: { sessions: { id: number | string; machine_profile_id?: string | null }[]; sets: { session_id: number | string; exercise_id: number }[] },
+  selectedProfileId?: string | null
+) {
+  if (!exerciseId) return profiles;
+  const sessionIds = new Set(history.sets.filter((set) => set.exercise_id === exerciseId).map((set) => set.session_id));
+  const usedIds = new Set(history.sessions.filter((session) => session.machine_profile_id && sessionIds.has(session.id)).map((session) => session.machine_profile_id as string));
+  return profiles.filter((profile) => profile.id === selectedProfileId || profile.exerciseIds.includes(exerciseId) || usedIds.has(profile.id));
+}
+
 export function machineTypeLabel(type: MachineProfileType) {
   return machineProfileTypeOptions.find((option) => option.type === type)?.label ?? "Cable machine";
 }

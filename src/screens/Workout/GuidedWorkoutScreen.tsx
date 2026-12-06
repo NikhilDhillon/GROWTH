@@ -19,7 +19,7 @@ import { PlanChip, PlanChips } from "@/components/PlanChips";
 import { emptyActiveExercise, splitMuscleToExerciseMuscle } from "@/constants/activeWorkout";
 import { ExerciseLoadType, getExerciseLoadType, isBodyweightLoadType, isMachineLoadType, supportsBarbellCalculator } from "@/constants/exercises";
 import { guidedCategoryLabels, restLimits } from "@/constants/guidedWorkout";
-import { preferredMachineProfile, profileAppliesToExercise } from "@/constants/machineProfiles";
+import { machineProfilesForExercise, preferredMachineProfile, profileAppliesToExercise } from "@/constants/machineProfiles";
 import { WorkoutValidationError } from "@/database/workoutWrite";
 import { isCalendarDate } from "@/domain/calendar";
 import type { RecoveredWorkoutDraft } from "@/domain/workoutLifecycle";
@@ -182,6 +182,8 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   const unitSystem = current.requestUnit ?? preferredUnitSystem;
   const pendingSave = Boolean(current.requestId);
   const selectedExercise = exercises.find((exercise) => exercise.id === current.exerciseId) ?? null;
+  const exerciseMachineProfiles = useMemo(() => machineProfilesForExercise(machineProfiles, selectedExercise?.id, { sessions, sets }, current.machineProfileId),
+    [machineProfiles, selectedExercise?.id, sessions, sets, current.machineProfileId]);
   const loadType = getExerciseLoadType(selectedExercise ?? "");
   const observationContext = selectedExercise ? {
     exerciseId: selectedExercise.id,
@@ -941,7 +943,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
           <BottomSheet title="Machine" eyebrow={exerciseName} closeLabel="Done" onClose={() => setMachineSheet(false)}>
             <ScrollView style={{ maxHeight: windowHeight * 0.72 }} contentContainerStyle={styles.focusSheet} keyboardShouldPersistTaps="handled">
               <Body style={styles.planMeta}>The machine sets the weight stack picture and the dial's step. Each machine keeps its own history.</Body>
-              {selectedExercise ? <MachineProfilePanel profiles={machineProfiles} selectedProfileId={current.machineProfileId} exerciseId={selectedExercise.id}
+              {selectedExercise ? <MachineProfilePanel profiles={exerciseMachineProfiles} selectedProfileId={current.machineProfileId} exerciseId={selectedExercise.id}
                 exerciseName={selectedExercise.name} unitSystem={unitSystem} lastLoad={lastMachineLoad}
                 onSelectProfile={(machineProfileId) => updateDraft({ machineProfileId })} onSaveProfile={saveMachineProfile} onDeleteProfile={deleteMachineProfile} /> : null}
             </ScrollView>
@@ -1153,7 +1155,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
 
           {isMachineLoadType(loadType) ? (
             <MachineProfilePanel
-              profiles={machineProfiles}
+              profiles={exerciseMachineProfiles}
               selectedProfileId={current.machineProfileId}
               exerciseId={selectedExercise.id}
               exerciseName={selectedExercise.name}
