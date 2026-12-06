@@ -10,6 +10,7 @@ import { Screen } from "@/components/Screen";
 import { Body, Label, SectionTitle } from "@/components/Text";
 import { categoryForExercise, guidedCategoryLabels } from "@/constants/guidedWorkout";
 import { ImportPreview, parseImportData } from "@/services/import/importService";
+import { verdictExplanation } from "@/services/strength/sessionVerdict";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { GuidedExerciseCategory, GuidedWorkoutPreferences } from "@/types";
 import { createThemedStyles } from "@/utils/themedStyles";
@@ -183,7 +184,8 @@ export function SettingsScreen() {
             <Body>Strength = best estimated 1RM; volume = sum(weight x reps)</Body>
             <Body>Resistance = min(1, final set e1RM / first set e1RM)</Body>
             <Body>Points = 100 x (0.45 normalized strength + 0.35 normalized volume + 0.20 normalized resistance)</Body>
-            <Body>Each session is normalized against the exercise's prior best-strength session.</Body>
+            <Body>Each session is normalized against the first eligible session for that exercise and machine.</Body>
+            <Body>{verdictExplanation}</Body>
           </View>
         </DetailsDisclosure>
       </Panel>

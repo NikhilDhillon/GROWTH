@@ -97,4 +97,15 @@ describe("summary reads recorded work, independent of archived copied values", (
     expect(rendered).not.toContain("Work logged.");
     expect(rendered).not.toContain("999");
   });
+  it("uses the recent-average verdict instead of any gain over the last session", () => {
+    const scored = (sessionId: number, date: string, reps: number[]) => ({ exerciseId: 1, sessionId, date, comparisonKey: "k", metricVersion: "v", baselineSessionId: 1,
+      performancePoints: 100, estimated1RM: 49.9 * (1 + Math.max(...reps) / 30), failureVolume: reps.reduce((total, rep) => total + rep * 49.9, 0),
+      fatigueResistance: Math.min(1, (1 + reps.at(-1)! / 30) / (1 + reps[0] / 30)), workingSets: reps.map((rep) => ({ weight: 49.9, reps: rep })) });
+    state.current.exercisePoints = [scored(1, "2026-09-01", [8, 8]), scored(2, "2026-09-05", [8, 8]), scored(10, "2026-10-02", [8, 6])];
+    expect(text(WorkoutSummaryScreen())).toContain("A bit under your recent average.");
+    state.current.exercisePoints = [scored(1, "2026-09-01", [8, 8, 7]), scored(10, "2026-10-02", [8, 8, 8])];
+    const rendered = text(WorkoutSummaryScreen());
+    expect(rendered).toContain("In line with your recent average.");
+    expect(rendered).not.toContain("Improved");
+  });
 });

@@ -12,6 +12,7 @@ import { getExerciseLoadType } from "@/constants/exercises";
 import { guidanceForRecordedEntry } from "@/services/workouts/recordedGuidance";
 import { bodyweightEvidenceMessage } from "@/services/workouts/recordingContext";
 import { growthMetricVersion } from "@/services/strength/strengthService";
+import { SessionVerdict, sessionVerdict, verdictExplanation, verdictMessage } from "@/services/strength/sessionVerdict";
 import { savedWorkoutSummary, SavedWorkoutSummaryParams } from "@/services/workouts/savedWorkoutSummary";
 import { ExerciseEntry } from "@/domain/types";
 import { useFitnessStore } from "@/store/useFitnessStore";
@@ -187,23 +188,19 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function PerformanceLine({ result, unitSystem }: { result: PerformanceResult; unitSystem: UnitSystem }) {
   const { palette, styles } = useStyles();
-  const details = result.isFirst
-    ? "First scored session."
-    : result.newBest
-      ? "New best estimated 1RM."
-      : result.pointChange > 0
-        ? `Performance improved by ${result.pointChange.toFixed(1)} points.`
-        : "Performance score recorded.";
+  const { kind } = result.verdict;
+  const tone = kind === "new_best" || kind === "improved" ? styles.achievedText : kind === "under" ? styles.softText : undefined;
   return <View style={styles.performanceResult}>
-    <Body style={result.newBest || result.pointChange > 0 ? styles.achievedText : undefined}>Growth {result.current.performancePoints.toFixed(1)} · e1RM {formatWeight(result.current.estimated1RM, unitSystem)} · {details}</Body>
+    <Body style={tone}>Growth {result.current.performancePoints.toFixed(1)} · e1RM {formatWeight(result.current.estimated1RM, unitSystem)} · {verdictMessage(result.verdict)}</Body>
     {result.current.metricVersion ? <DetailsDisclosure title="Score method and baseline">
       <Body>{result.current.metricVersion === growthMetricVersion ? "First eligible baseline (v1)" : result.current.metricVersion}. Starting observation: {result.baselineDate ?? "unavailable"}.</Body>
+      <Body>{verdictExplanation}</Body>
     </DetailsDisclosure> : null}
     {result.current.bodyWeightEstimate ? <Body>{bodyweightEvidenceMessage(result.current.bodyWeightEstimate, unitSystem)}</Body> : null}
   </View>;
 }
 
-type PerformanceResult = { current: ExerciseScorePoint; isFirst: boolean; newBest: boolean; pointChange: number; baselineDate: string | null };
+type PerformanceResult = { current: ExerciseScorePoint; verdict: SessionVerdict; newBest: boolean; baselineDate: string | null };
 
 function performanceForEntry(entry: ExerciseEntry, points: ExerciseScorePoint[]): PerformanceResult | null {
   const matching = points.filter((point) => point.exerciseId === entry.exerciseId);
@@ -211,14 +208,12 @@ function performanceForEntry(entry: ExerciseEntry, points: ExerciseScorePoint[])
   if (!current) return null;
   const prior = matching.filter((point) => point.comparisonKey === current.comparisonKey && point.metricVersion === current.metricVersion
     && (point.date < current.date || (point.date === current.date && point.sessionId < current.sessionId)));
-  const latestPrior = [...prior].sort((a, b) => a.date.localeCompare(b.date) || a.sessionId - b.sessionId).at(-1);
-  const priorBest = prior.reduce((best, point) => Math.max(best, point.estimated1RM), 0);
+  const verdict = sessionVerdict(current, prior);
   return {
     current,
-    baselineDate: matching.find((point) => point.sessionId === current.baselineSessionId && point.comparisonKey === current.comparisonKey)?.date ?? null,
-    isFirst: !prior.length,
-    newBest: Boolean(prior.length) && current.estimated1RM > priorBest,
-    pointChange: latestPrior ? current.performancePoints - latestPrior.performancePoints : 0
+    verdict,
+    newBest: verdict.newBest,
+    baselineDate: matching.find((point) => point.sessionId === current.baselineSessionId && point.comparisonKey === current.comparisonKey)?.date ?? null
   };
 }
 
@@ -311,6 +306,9 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   achievedText: {
     color: palette.success,
     fontWeight: "800"
+  },
+  softText: {
+    color: palette.muted
   },
   performanceResult: { gap: spacing.xs, paddingTop: spacing.xs },
   finalEncouragement: {
