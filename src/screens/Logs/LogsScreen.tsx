@@ -63,7 +63,7 @@ export function LogsScreen() {
   const updateWorkoutMachineProfile = useFitnessStore((state) => state.updateWorkoutMachineProfile);
   const saveMachineProfile = useFitnessStore((state) => state.saveMachineProfile);
   const deleteMachineProfile = useFitnessStore((state) => state.deleteMachineProfile);
-  const logs = buildPreviousLogs({ exercises, sessions, sets, points, unitSystem, machineProfiles });
+  const logs = useMemo(() => buildPreviousLogs({ exercises, sessions, sets, points, unitSystem, machineProfiles }), [exercises, sessions, sets, points, unitSystem, machineProfiles]);
   const progress = useMemo(() => annotateSessionProgress(points ?? []), [points]);
   const days = useMemo(() => groupLogsByDay(logs, completedWorkouts, progress), [logs, completedWorkouts, progress]);
   const exerciseGroups = useMemo(() => groupLogsByExercise(logs, exercises), [exercises, logs]);

@@ -63,9 +63,11 @@ export function AnalyticsScreen({ progressTabs, initialExerciseId, initialRange,
   const available = exercises;
   // Without a saved choice, open on the exercise trained most recently rather than the alphabetical first.
   const recentExerciseId = useMemo(() => {
+    const exerciseBySession = new Map<number, number>();
+    for (const set of sets) if (!exerciseBySession.has(set.session_id)) exerciseBySession.set(set.session_id, set.exercise_id);
     const latestSession = [...sessions].filter((session) => isCalendarDate(session.workout_date)).sort((a, b) => b.workout_date.localeCompare(a.workout_date) || b.id - a.id)
-      .find((session) => sets.some((set) => set.session_id === session.id));
-    return latestSession ? sets.find((set) => set.session_id === latestSession.id)?.exercise_id : undefined;
+      .find((session) => exerciseBySession.has(session.id));
+    return latestSession ? exerciseBySession.get(latestSession.id) : undefined;
   }, [sessions, sets]);
   const selected = available.find((e) => e.id === selection.exerciseId) ?? available.find((e) => e.id === recentExerciseId) ?? available[0];
   const asOf = todayIso();
@@ -78,9 +80,10 @@ export function AnalyticsScreen({ progressTabs, initialExerciseId, initialRange,
   const sessionIds = new Set(report.points.map((point) => point.sessionId));
   const knownSessions = sessions.filter((session) => isCalendarDate(session.workout_date) && session.workout_date <= asOf
     && (!selected || !report.current?.machineProfileId || session.machine_profile_id === report.current.machineProfileId));
-  const logs = buildPreviousLogs({ exerciseId: selected?.id, exercises, sessions: knownSessions, sets: sets.filter((set) => knownSessions.some((s) => s.id === set.session_id)),
+  const knownSessionById = new Map(knownSessions.map((session) => [session.id, session]));
+  const logs = buildPreviousLogs({ exerciseId: selected?.id, exercises, sessions: knownSessions, sets: sets.filter((set) => knownSessionById.has(set.session_id)),
     points: report.points, unitSystem: unit, machineProfiles: profiles }).filter((log) => log.date >= cutoff
-      && (sessionIds.has(log.sessionId) || !report.current || knownSessions.find((s) => s.id === log.sessionId)?.machine_profile_id === report.current.machineProfileId));
+      && (sessionIds.has(log.sessionId) || !report.current || knownSessionById.get(log.sessionId)?.machine_profile_id === report.current.machineProfileId));
   const chart = ranged.map((point) => ({ key: String(point.sessionId), date: point.date, label: formatCompactDate(point.date), value: chartMetric === "estimated1RM" ? point.estimated1RM : point.score,
     details: [`Estimated 1RM ${formatWeight(point.estimated1RM, unit)}`, `Performance ${point.score.toFixed(1)} points`, `Working volume ${formatWeight(point.failureVolume, unit)} × reps`,
       `Set retention ${(point.fatigueResistance * 100).toFixed(0)}%`,

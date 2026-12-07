@@ -21,29 +21,29 @@ export function buildPreviousLogs(input: { exerciseId?: number; exercises: Exerc
   const sessionById = new Map(input.sessions.map((session) => [session.id, session]));
   const exerciseById = new Map(input.exercises.map((exercise) => [exercise.id, exercise]));
   const machineProfileById = new Map((input.machineProfiles ?? []).map((profile) => [profile.id, profile]));
-  const groupedSets = input.sets
+  // One pass with a Map: rebuilding an object per set made this quadratic in the number of sets,
+  // and History and Progress run it on render.
+  const grouped = new Map<number, { date: string; sessionId: number; exerciseId: number; machineProfileId?: string | null; sets: string[]; rawSets: PreviousLog["rawSets"] }>();
+  const ordered = input.sets
     .filter((set) => !input.exerciseId || set.exercise_id === input.exerciseId)
-    .slice()
-    .sort((a, b) => a.session_id - b.session_id || a.set_number - b.set_number)
-    .reduce<Record<string, { date: string; sessionId: number; exerciseId: number; machineProfileId?: string | null; sets: string[]; rawSets: PreviousLog["rawSets"] }>>((groups, set) => {
+    .sort((a, b) => a.session_id - b.session_id || a.set_number - b.set_number);
+  for (const set of ordered) {
+    let group = grouped.get(set.session_id);
+    if (!group) {
       const session = sessionById.get(set.session_id);
-      const date = session?.workout_date ?? set.created_at.slice(0, 10);
-      const key = String(set.session_id);
-      const machineProfileId = session?.machine_profile_id ?? null;
-      const existing = groups[key] ?? { date, sessionId: set.session_id, exerciseId: set.exercise_id, machineProfileId, sets: [], rawSets: [] };
-      return {
-        ...groups,
-        [key]: {
-          ...existing,
-          sets: [...existing.sets, `${set.is_warmup ? "Warm-up: " : ""}${formatLoggedLoad(set.weight, getExerciseLoadType(exerciseById.get(set.exercise_id) ?? ""), input.unitSystem)} x ${set.reps}`],
-          rawSets: [...existing.rawSets, { reps: set.reps, weight: set.weight, isWarmup: Boolean(set.is_warmup) }]
-        }
-      };
-    }, {});
+      group = { date: session?.workout_date ?? set.created_at.slice(0, 10), sessionId: set.session_id, exerciseId: set.exercise_id,
+        machineProfileId: session?.machine_profile_id ?? null, sets: [], rawSets: [] };
+      grouped.set(set.session_id, group);
+    }
+    group.sets.push(`${set.is_warmup ? "Warm-up: " : ""}${formatLoggedLoad(set.weight, getExerciseLoadType(exerciseById.get(set.exercise_id) ?? ""), input.unitSystem)} x ${set.reps}`);
+    group.rawSets.push({ reps: set.reps, weight: set.weight, isWarmup: Boolean(set.is_warmup) });
+  }
 
-  return Object.values(groupedSets)
+  const pointBySession = new Map<number, ExerciseScorePoint>();
+  for (const point of input.points) if (!pointBySession.has(point.sessionId)) pointBySession.set(point.sessionId, point);
+  return [...grouped.values()]
     .map((log): PreviousLog => {
-      const point = input.points.find((item) => item.sessionId === log.sessionId);
+      const point = pointBySession.get(log.sessionId);
       const exercise = exerciseById.get(log.exerciseId);
       const exerciseName = exercise?.name ?? "Exercise";
       return {
