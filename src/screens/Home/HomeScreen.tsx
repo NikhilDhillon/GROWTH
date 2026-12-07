@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { ChevronRight, Dumbbell, Pencil, Timer } from "lucide-react-native";
 
 import { BottomSheet } from "@/components/BottomSheet";
@@ -11,6 +11,7 @@ import { Screen } from "@/components/Screen";
 import { Body, Label, SectionTitle, Title } from "@/components/Text";
 import { createActiveWorkout } from "@/constants/activeWorkout";
 import { workoutRoute } from "@/navigation/appNavigation";
+import { useOpenRoute } from "@/navigation/useOpenRoute";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { WorkoutTemplate } from "@/domain/types";
 import type { ActiveWorkout, SplitMuscle, TrainingSplitDay } from "@/types";
@@ -57,6 +58,9 @@ export function HomeScreen() {
     .filter((friend) => friend.status === "accepted" && socialData.syncMemberIds?.includes(friend.id))
     .map((friend) => friend.name);
   const navigation = useNavigation<{ navigate: (route: string, params?: { checkInId?: number }) => void }>();
+  const openRoute = useOpenRoute();
+  const screenFocused = useIsFocused();
+  const hasActiveWorkout = useFitnessStore((state) => Boolean(state.activeWorkout));
   const flowMode = useFitnessStore((state) => state.guidedWorkoutPreferences?.flowMode ?? false);
   const [showWorkoutPicker, setShowWorkoutPicker] = useState(false);
   const [showSplitEditor, setShowSplitEditor] = useState(false);
@@ -70,14 +74,16 @@ export function HomeScreen() {
   const [clock, setClock] = useState(Date.now());
 
   useEffect(() => {
-    if (!activeWorkout) return;
+    // Only while this screen shows: every screen visited stays mounted in the stack.
+    if (!hasActiveWorkout || !screenFocused) return;
+    setClock(Date.now());
     const interval = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(interval);
-  }, [activeWorkout]);
+  }, [hasActiveWorkout, screenFocused]);
 
   function openWorkout() {
     if (activeWorkout) {
-      navigation.navigate(workoutRoute(flowMode));
+      openRoute(workoutRoute(flowMode));
       return;
     }
     if (todayTemplate) {
@@ -109,7 +115,7 @@ export function HomeScreen() {
       attemptRef.current = null;
       setStartAttempt(null);
       setShowWorkoutPicker(false);
-      navigation.navigate(workoutRoute(flowMode));
+      openRoute(workoutRoute(flowMode));
     } catch (failure) {
       if (accountRef.current === accountId) setStartError(failure instanceof Error ? failure.message : "Could not start workout. Try again.");
     } finally {

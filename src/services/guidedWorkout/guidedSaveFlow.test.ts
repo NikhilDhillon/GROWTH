@@ -25,7 +25,8 @@ vi.mock("react-native", () => ({ useColorScheme: () => "light",
   Platform: { OS: "web", select: (values: { web: unknown }) => values.web }, StyleSheet: { create: (styles: unknown) => styles }
 }));
 vi.mock("lucide-react-native", () => ({ Check: "Check", ChevronDown: "ChevronDown", ChevronRight: "ChevronRight", Plus: "Plus", Search: "Search", Timer: "Timer", X: "X" }));
-vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: actions.navigate }) }));
+vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: actions.navigate }), useIsFocused: () => true }));
+vi.mock("@/navigation/useOpenRoute", () => ({ useOpenRoute: () => (to: string) => actions.navigate(to) }));
 vi.mock("@/components/MachineProfilePanel", () => ({ MachineProfilePanel: "MachineProfilePanel" }));
 vi.mock("@/components/SearchableExercisePicker", () => ({ SearchableExercisePicker: "SearchableExercisePicker" }));
 vi.mock("@/components/BottomSheet", () => ({ BottomSheet: "BottomSheet" }));

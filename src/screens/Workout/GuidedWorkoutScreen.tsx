@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { Check, ChevronDown, ChevronRight, Plus, Search, Timer, X } from "lucide-react-native";
 
 import { BottomSheet } from "@/components/BottomSheet";
@@ -14,6 +14,7 @@ import { Body, Label, SectionTitle, Title } from "@/components/Text";
 import { SetComposerTarget, VisualSetComposer } from "@/components/VisualSetComposer";
 import { FlowSetLogger } from "@/components/FlowSetLogger";
 import { FocusShell } from "@/components/FocusShell";
+import { useOpenRoute } from "@/navigation/useOpenRoute";
 import { focusChrome } from "@/services/workouts/flowLayout";
 import { HoldButton } from "@/components/HoldButton";
 import { PlanChip, PlanChips } from "@/components/PlanChips";
@@ -65,14 +66,15 @@ export function GuidedWorkoutScreen({ focus = false }: { focus?: boolean } = {})
   const reloadSavedDraft = useFitnessStore((state) => state.reloadSavedWorkoutDraft);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const navigation = useNavigation<{ navigate: (route: string, params?: object) => void }>();
+  const openRoute = useOpenRoute();
 
   if (!activeWorkout && focus) {
     return (
-      <FocusShell startedAt={new Date().toISOString()} now={Date.now()} onClose={() => navigation.navigate("Home")} closeLabel="Return home" stepKey="none">
+      <FocusShell startedAt={new Date().toISOString()} now={Date.now()} onClose={() => openRoute("Home")} closeLabel="Return home" stepKey="none">
         <View style={styles.focusCenter}>
           <SectionTitle>No workout in progress</SectionTitle>
           <Body style={styles.focusMeta}>Start one from Home.</Body>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Home")} style={pressableFeedback(styles.primaryButton)}>
+          <Pressable accessibilityRole="button" onPress={() => openRoute("Home")} style={pressableFeedback(styles.primaryButton)}>
             <Body style={styles.primaryText}>Return home</Body>
           </Pressable>
         </View>
@@ -120,6 +122,8 @@ function draftRecoveryPanels(exercises: Exercise[], drafts: RecoveredWorkoutDraf
 function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: ActiveWorkout; focus: boolean }) {
   const { palette, styles } = useStyles();
   const navigation = useNavigation<{ navigate: (route: string, params?: object) => void }>();
+  const openRoute = useOpenRoute();
+  const screenFocused = useIsFocused();
   const exercises = useFitnessStore((state) => state.exercises);
   const sessions = useFitnessStore((state) => state.sessions);
   const sets = useFitnessStore((state) => state.sets);
@@ -171,10 +175,28 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   /** Finishing or discarding: nothing else may change or open the draft meanwhile. */
   const closing = useRef(false);
 
+  // The clock only ticks on screen: a page left in the stack would otherwise re-render every second.
   useEffect(() => {
+    if (!screenFocused) return;
+    setClock(Date.now());
     const interval = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [screenFocused]);
+
+  /** Flow menu: runs after its sheet is gone, since iOS freezes if a screen changes while a modal is still dismissing. */
+  const afterMenu = useRef<(() => void) | null>(null);
+  function runAfterMenu() {
+    const next = afterMenu.current;
+    afterMenu.current = null;
+    next?.();
+  }
+  function closeMenuThen(next: () => void) {
+    setFocusMenu(false);
+    if (Platform.OS !== "ios") return next();
+    afterMenu.current = next;
+    // onDismiss should run it; this is the fallback if iOS never reports the dismissal.
+    setTimeout(runAfterMenu, 600);
+  }
 
   const workout = activeWorkout;
   const recorded = useMemo(() => resolveWorkoutSummary({
@@ -785,7 +807,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
       body = <View style={styles.focusCenter}>
         <SectionTitle>This workout needs a quick review</SectionTitle>
         <Body style={styles.focusMeta}>A newer or recovered draft exists. Your entered values are kept; review them in the full workout view.</Body>
-        <Pressable accessibilityRole="button" onPress={() => navigation.navigate("ActiveWorkout")} style={pressableFeedback(styles.primaryButton)}>
+        <Pressable accessibilityRole="button" onPress={() => openRoute("ActiveWorkout")} style={pressableFeedback(styles.primaryButton)}>
           <Body style={styles.primaryText}>Open full view</Body>
         </Pressable>
       </View>;
@@ -878,7 +900,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     return (
       <FocusShell startedAt={activeWorkout.startedAt} now={clock} position={position} onClose={() => setFocusMenu(true)} stepKey={stepKey}>
         {body}
-        <Modal visible={focusMenu} transparent animationType="none" statusBarTranslucent onRequestClose={() => setFocusMenu(false)}>
+        <Modal visible={focusMenu} transparent animationType="none" statusBarTranslucent onRequestClose={() => setFocusMenu(false)} onDismiss={runAfterMenu}>
           <BottomSheet title="Workout" closeLabel="Keep going" onClose={() => setFocusMenu(false)}>
             <View style={styles.focusSheet}>
               <Body style={styles.focusMeta}>{menuStatus}</Body>
@@ -895,10 +917,10 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
                 onPress={() => { setFocusMenu(false); skipCurrentToday(); }} style={pressableFeedback(styles.secondaryButton)}>
                 <Body style={styles.buttonText}>{`Skip ${exerciseName} today`}</Body>
               </Pressable> : null}
-              <Pressable accessibilityRole="button" onPress={() => { setFocusMenu(false); navigation.navigate("Home"); }} style={pressableFeedback(styles.secondaryButton)}>
+              <Pressable accessibilityRole="button" onPress={() => closeMenuThen(() => openRoute("Home"))} style={pressableFeedback(styles.secondaryButton)}>
                 <Body style={styles.buttonText}>Leave flow · workout keeps running</Body>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => { setFocusMenu(false); navigation.navigate("ActiveWorkout"); }} style={pressableFeedback(styles.secondaryButton)}>
+              <Pressable accessibilityRole="button" onPress={() => closeMenuThen(() => openRoute("ActiveWorkout"))} style={pressableFeedback(styles.secondaryButton)}>
                 <Body style={styles.buttonText}>Edit sets in the full view</Body>
               </Pressable>
               {anythingDone ? <>

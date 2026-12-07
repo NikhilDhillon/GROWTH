@@ -38,6 +38,26 @@ export function workoutRoute(flowMode: boolean): "FlowWorkout" | "ActiveWorkout"
   return flowMode ? "FlowWorkout" : "ActiveWorkout";
 }
 
+/** The two pages of the active workout. Only one is kept in the stack at a time. */
+const workoutRoutes = ["ActiveWorkout", "FlowWorkout"] as const;
+
+type StackRoutes = { key: string; name: string; params?: object }[];
+
+/**
+ * The stack after opening `to` while dropping every workout page that is not `to`.
+ * A route already in the stack moves to the top and keeps its state; otherwise a new one is added.
+ *
+ * Plain navigation keeps every visited screen mounted, so leaving flow mode left the flow
+ * screen running underneath (its clock, auto-save and rest effects included), and opening the
+ * full view beside it mounted a second copy of the workout. On the iPhone that made every later
+ * tab switch heavier until the app stopped responding.
+ */
+export function routesWithoutOtherWorkouts(routes: StackRoutes, to: AppRouteName, newKey: string): StackRoutes {
+  const kept = routes.filter((route) => route.name !== to && !(workoutRoutes as readonly string[]).includes(route.name));
+  const existing = routes.findLast((route) => route.name === to);
+  return [...kept, existing ?? { key: newKey, name: to }];
+}
+
 export function navigationSection(route: AppRouteName): NavigationSection {
   if (route === "Home") return "Home";
   if (["Record", "Log", "ActiveWorkout", "FlowWorkout", "BodyCheckIn"].includes(route)) return "Record";

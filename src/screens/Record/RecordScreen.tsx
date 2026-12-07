@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Check, ChevronRight, Minus, Plus, Search, Timer, X } from "lucide-react-native";
 
@@ -10,6 +10,7 @@ import { getExerciseLoadType } from "@/constants/exercises";
 import { isCalendarDate } from "@/domain/calendar";
 import { createBodyCheckInDraft, createBodyCheckInRequest, editedBodyCheckInDraft, type BodyCheckInRecordingInput } from "@/screens/BodyCheckIn/bodyCheckInForm";
 import { workoutRoute } from "@/navigation/appNavigation";
+import { useOpenRoute } from "@/navigation/useOpenRoute";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import type { BodyMeasurementLog, Exercise, UnitSystem, WorkoutSession, WorkoutSet } from "@/types";
 import { formatCompactDate, todayIso } from "@/utils/date";
@@ -28,6 +29,9 @@ const recentLimit = 6;
 export function RecordScreen() {
   const { palette, styles } = useStyles();
   const navigation = useNavigation<{ navigate: (name: string, params?: { checkInId?: number; exerciseId?: number }) => void; setParams: (params: { logged?: string }) => void }>();
+  const openRoute = useOpenRoute();
+  const screenFocused = useIsFocused();
+  const hasActiveWorkout = useFitnessStore((state) => Boolean(state.activeWorkout));
   const flowMode = useFitnessStore((state) => state.guidedWorkoutPreferences?.flowMode ?? false);
   const route = useRoute<{ key: string; name: string; params?: { logged?: string } }>();
   const logged = route.params?.logged;
@@ -56,10 +60,12 @@ export function RecordScreen() {
   accountRef.current = currentUser?.id;
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
-    if (!activeWorkout) return;
+    // Only while this screen shows: every screen visited stays mounted in the stack.
+    if (!hasActiveWorkout || !screenFocused) return;
+    setClock(Date.now());
     const interval = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(interval);
-  }, [activeWorkout]);
+  }, [hasActiveWorkout, screenFocused]);
 
   const weightValue = weight ?? suggestedWeight;
   const recent = recentExercises(sessions, sets, exercises, unitSystem);
@@ -114,7 +120,7 @@ export function RecordScreen() {
   return (
     <Screen>
       {activeWorkout ? (
-        <Pressable accessibilityRole="button" onPress={() => navigation.navigate(workoutRoute(flowMode))} style={pressableFeedback(styles.resume)}>
+        <Pressable accessibilityRole="button" onPress={() => openRoute(workoutRoute(flowMode))} style={pressableFeedback(styles.resume)}>
           <Timer size={20} color={palette.surface} />
           <View style={styles.flex}>
             <Body style={styles.resumeTitle}>Resume guided workout</Body>

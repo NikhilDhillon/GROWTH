@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CommonActions, StackRouter } from "@react-navigation/routers";
-import { navigationSection, normalizeNavigationPath, parseNavigationPath, serializeNavigationState, workoutRoute } from "./appNavigation";
+import { navigationSection, normalizeNavigationPath, parseNavigationPath, routesWithoutOtherWorkouts, serializeNavigationState, workoutRoute } from "./appNavigation";
 
 const focused = (path: string) => parseNavigationPath(path)?.routes.at(-1);
 
@@ -86,5 +86,47 @@ describe("flow mode route", () => {
     expect(workoutRoute(false)).toBe("ActiveWorkout");
     expect(focused("/record/flow")?.name).toBe("FlowWorkout");
     expect(navigationSection("FlowWorkout")).toBe("Record");
+  });
+});
+
+describe("workout pages in the stack", () => {
+  const names = ["Home", "Record", "Progress", "ActiveWorkout", "FlowWorkout"];
+  const router = StackRouter({ initialRouteName: "Home" });
+  const options = { routeNames: names, routeParamList: {}, routeGetIdList: Object.fromEntries(names.map((name) => [name, () => name])) };
+  let state = router.getInitialState(options);
+  let made = 0;
+  const step = (action: Parameters<typeof router.getStateForAction>[1]) => {
+    const next = router.getStateForAction(state, action, options);
+    if (!next || next.stale !== false) throw new Error("Expected a complete navigation state");
+    state = next;
+  };
+  const open = (to: "Home" | "Record" | "Progress" | "ActiveWorkout" | "FlowWorkout") => {
+    const routes = routesWithoutOtherWorkouts(state.routes, to, `${to}-${made++}`);
+    step(CommonActions.reset({ ...state, routes, index: routes.length - 1 }));
+  };
+  const stack = () => state.routes.map((route) => route.name);
+
+  it("unmounts flow mode when you leave it, and never keeps both workout pages", () => {
+    state = router.getInitialState(options);
+    step(CommonActions.navigate("Record"));
+    open("FlowWorkout");
+    expect(stack()).toEqual(["Home", "Record", "FlowWorkout"]);
+    open("Home");
+    expect(stack()).toEqual(["Record", "Home"]);
+    step(CommonActions.navigate("Progress"));
+    open("FlowWorkout");
+    open("ActiveWorkout");
+    expect(stack()).toEqual(["Record", "Home", "Progress", "ActiveWorkout"]);
+    open("FlowWorkout");
+    expect(stack()).toEqual(["Record", "Home", "Progress", "FlowWorkout"]);
+  });
+
+  it("keeps an existing screen's identity when it moves to the top", () => {
+    state = router.getInitialState(options);
+    const homeKey = state.routes[0].key;
+    open("FlowWorkout");
+    open("Home");
+    expect(state.routes).toHaveLength(1);
+    expect(state.routes[0].key).toBe(homeKey);
   });
 });

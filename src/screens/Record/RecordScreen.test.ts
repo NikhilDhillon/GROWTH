@@ -21,7 +21,8 @@ vi.mock("react", async (original) => ({
     return hooks.slots[index];
   }
 }));
-vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: session.navigate, setParams: () => undefined }), useRoute: () => ({ key: "Record", name: "Record", params: undefined }) }));
+vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: session.navigate, setParams: () => undefined }), useIsFocused: () => true, useRoute: () => ({ key: "Record", name: "Record", params: undefined }) }));
+vi.mock("@/navigation/useOpenRoute", () => ({ useOpenRoute: () => (to: string) => session.navigate(to) }));
 vi.mock("@/store/useFitnessStore", () => ({ useFitnessStore: (select: (value: object) => unknown) => select({ activeWorkout: session.active, currentUser: session.user, startActiveWorkout: session.start, reloadSavedWorkoutDraft: session.reload, trainingSplit: session.split,
   exercises: session.exercises, sessions: session.sessions, sets: session.sets, bodyMeasurementLogs: session.bodyLogs, bodyUnitPreferences: { weight: "lb", circumference: "in" }, unitSystem: "lb", recordBodyCheckIn: session.recordBody,
   saveTrainingSplit: session.saveSplit, socialData: session.social, loadSocial: session.loadSocial }) }));
