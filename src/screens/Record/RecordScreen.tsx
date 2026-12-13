@@ -18,6 +18,8 @@ import { formatLoggedLoad } from "@/utils/logs";
 import { createRequestId } from "@/utils/requestId";
 import { groupSetsForDisplay } from "@/utils/sessionDisplay";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { defaultFlowMode } from "@/constants/defaultFlowMode";
+import { iron, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { bodyWeightFromStorageUnit, formatBodyWeight } from "@/utils/units";
@@ -32,7 +34,7 @@ export function RecordScreen() {
   const openRoute = useOpenRoute();
   const screenFocused = useIsFocused();
   const hasActiveWorkout = useFitnessStore((state) => Boolean(state.activeWorkout));
-  const flowMode = useFitnessStore((state) => state.guidedWorkoutPreferences?.flowMode ?? false);
+  const flowMode = useFitnessStore((state) => state.guidedWorkoutPreferences?.flowMode ?? defaultFlowMode);
   const route = useRoute<{ key: string; name: string; params?: { logged?: string } }>();
   const logged = route.params?.logged;
   const activeWorkout = useFitnessStore((state) => state.activeWorkout);
@@ -121,12 +123,12 @@ export function RecordScreen() {
     <Screen>
       {activeWorkout ? (
         <Pressable accessibilityRole="button" onPress={() => openRoute(workoutRoute(flowMode))} style={pressableFeedback(styles.resume)}>
-          <Timer size={20} color={palette.surface} />
+          <Timer size={20} color={palette.onAction} />
           <View style={styles.flex}>
             <Body style={styles.resumeTitle}>Resume guided workout</Body>
             <Body style={styles.resumeMeta}>{activeWorkout.workoutLabel ?? activeWorkout.plannedMuscles.join(" / ")} · {formatElapsedWorkoutTime(activeWorkout.startedAt, clock)}</Body>
           </View>
-          <ChevronRight size={20} color={palette.surface} />
+          <ChevronRight size={20} color={palette.onAction} />
         </Pressable>
       ) : null}
 
@@ -160,7 +162,7 @@ export function RecordScreen() {
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={todayLog?.weight != null ? "Update today's weight" : "Save today's weight"} disabled={disabled}
           onPress={() => void saveWeight()} style={pressableFeedback([styles.primaryButton, disabled && styles.disabled, savedValue !== null && styles.savedButton])}>
-          {saving ? <ActivityIndicator color={palette.surface} /> : savedValue !== null ? <Check size={18} color={palette.surface} /> : null}
+          {saving ? <ActivityIndicator color={palette.onAction} /> : savedValue !== null ? <Check size={18} color={palette.onAction} /> : null}
           <Body style={styles.primaryText}>{saving ? "Saving" : savedValue !== null ? `Saved ${savedValue} ${weightUnit}` : todayLog?.weight != null ? "Update today" : "Save"}</Body>
         </Pressable>
         {weightError ? <Body accessibilityRole="alert" style={styles.error}>{weightError}</Body> : null}
@@ -229,29 +231,29 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   cardHeader: { flexDirection: "row", alignItems: "baseline", gap: spacing.sm },
   meta: { color: palette.muted, fontSize: 13, lineHeight: 18 },
-  loggedBanner: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.xs, borderRadius: 14, backgroundColor: palette.success },
+  loggedBanner: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.xs, borderRadius: isIron ? ironMetrics.radius : 14, backgroundColor: palette.success },
   loggedText: { flex: 1, minWidth: 0, color: palette.surface, fontWeight: "800" },
   dismiss: { width: 40, height: 40, alignItems: "center", justifyContent: "center", ...fastTouchStyle },
-  resume: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: 18, backgroundColor: palette.ink, ...fastTouchStyle },
-  resumeTitle: { color: palette.surface, fontWeight: "800" },
-  resumeMeta: { color: palette.surface, opacity: 0.75, fontSize: 13 },
+  resume: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: isIron ? ironMetrics.radius : 18, backgroundColor: palette.action, ...fastTouchStyle },
+  resumeTitle: { color: palette.onAction, fontWeight: "800", ...iron({ ...ironType.button, fontSize: 18, lineHeight: 22 }) },
+  resumeMeta: { color: palette.onAction, opacity: 0.75, fontSize: 13 },
   weightRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  stepButton: { width: 52, height: 64, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt, ...fastTouchStyle },
-  weightField: { flex: 1, minWidth: 0, height: 64, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, borderRadius: 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, paddingHorizontal: spacing.md },
-  weightInput: { flexShrink: 1, minWidth: 0, width: 120, color: palette.ink, fontSize: 30, fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"], paddingVertical: 0 },
-  weightUnit: { color: palette.muted, fontSize: 16, fontWeight: "700" },
-  primaryButton: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, borderRadius: 14, backgroundColor: palette.ink, ...fastTouchStyle },
-  savedButton: { backgroundColor: palette.success },
+  stepButton: { width: isIron ? 60 : 52, height: 64, borderRadius: isIron ? ironMetrics.radius : 16, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt, ...fastTouchStyle },
+  weightField: { flex: 1, minWidth: 0, height: 64, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, borderRadius: isIron ? ironMetrics.radius : 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, paddingHorizontal: spacing.md },
+  weightInput: { flexShrink: 1, minWidth: 0, width: 120, color: palette.ink, fontSize: 30, fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"], paddingVertical: 0, ...iron({ ...ironType.number, width: 140 }) },
+  weightUnit: { color: palette.muted, fontSize: 16, fontWeight: "700", ...iron({ ...ironType.label }) },
+  primaryButton: { minHeight: isIron ? ironMetrics.button : 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, borderRadius: isIron ? ironMetrics.radius : 14, backgroundColor: palette.action, ...fastTouchStyle },
+  savedButton: { backgroundColor: ironOr(palette.action, palette.success) },
   disabled: { opacity: 0.45 },
-  primaryText: { color: palette.surface, fontWeight: "800", fontSize: 16 },
+  primaryText: { color: palette.onAction, fontWeight: "800", fontSize: 16, ...iron({ ...ironType.button, fontSize: 20, lineHeight: 24 }) },
   error: { color: palette.danger, fontWeight: "700" },
   linkRow: { minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, ...fastTouchStyle },
   linkText: { color: palette.muted, fontSize: 13, fontWeight: "700" },
   exercisePanel: { gap: 0 },
   exerciseRow: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm, ...fastTouchStyle },
   divided: { borderTopWidth: 1, borderTopColor: palette.border },
-  exerciseName: { color: palette.ink, fontWeight: "700", fontSize: 15 },
-  logPill: { minHeight: 32, paddingHorizontal: spacing.md, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt },
-  logPillText: { color: palette.ink, fontWeight: "800", fontSize: 13 },
+  exerciseName: { color: palette.ink, fontWeight: "700", fontSize: 15, ...iron({ ...ironType.body }) },
+  logPill: { minHeight: 32, paddingHorizontal: spacing.md, borderRadius: isIron ? 4 : 999, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt },
+  logPillText: { color: palette.ink, fontWeight: "800", fontSize: 13, ...iron({ ...ironType.label }) },
   searchIcon: { width: 32, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt }
 }));
