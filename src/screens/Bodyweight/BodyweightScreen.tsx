@@ -18,6 +18,7 @@ import { useFitnessStore } from "@/store/useFitnessStore";
 import { BodyWeightLog } from "@/types";
 import { formatCompactDate, formatShortDate, todayIso } from "@/utils/date";
 import { deleteWithConfirmation } from "@/utils/deletion";
+import { ironMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
@@ -85,7 +86,7 @@ export function BodyweightScreen({ progressTabs }: { progressTabs?: ReactNode } 
         <View style={styles.panelHeader}>
           <SectionTitle style={styles.flex}>Bodyweight</SectionTitle>
           <Pressable accessibilityRole="button" accessibilityLabel="Record body check-in" onPress={() => navigation.navigate("BodyCheckIn", { checkInId: undefined })} style={pressableFeedback(styles.checkInButton)}>
-            <Plus size={16} color={palette.surface} />
+            <Plus size={16} color={palette.onAction} />
             <Body style={styles.checkInText}>Check-in</Body>
           </Pressable>
         </View>
@@ -214,12 +215,12 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
-    borderRadius: 10,
-    backgroundColor: palette.ink,
+    borderRadius: isIron ? ironMetrics.radius : 10,
+    backgroundColor: palette.action,
     ...fastTouchStyle
   },
   checkInText: {
-    color: palette.surface,
+    color: palette.onAction,
     fontSize: 13,
     fontWeight: "700"
   },
@@ -232,7 +233,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minWidth: 0,
     gap: 2,
     padding: spacing.md,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     backgroundColor: palette.surfaceAlt
   },
   statValue: {
@@ -308,7 +309,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   iconButton: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: isIron ? ironMetrics.radius : 10,
     backgroundColor: palette.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",

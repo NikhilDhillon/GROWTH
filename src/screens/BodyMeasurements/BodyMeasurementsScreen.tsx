@@ -19,6 +19,7 @@ import { BodyMeasurementKey, bodyMeasurementDefinitions, circumferenceFromStorag
 import { chartRanges, isChartRange } from "@/utils/chartRange";
 import { formatCompactDate, formatShortDate } from "@/utils/date";
 import { deleteWithConfirmation } from "@/utils/deletion";
+import { ironMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback } from "@/utils/touch";
@@ -80,7 +81,7 @@ export function BodyMeasurementsScreen({ progressTabs }: { progressTabs?: ReactN
         <View style={styles.rowBetween}>
           <SectionTitle style={styles.flex}>Tape</SectionTitle>
           <Pressable accessibilityRole="button" accessibilityLabel="Record body check-in" onPress={() => navigation.navigate("BodyCheckIn", { checkInId: undefined })} style={pressableFeedback(styles.checkInButton)}>
-            <Plus size={16} color={palette.surface} />
+            <Plus size={16} color={palette.onAction} />
             <Body style={styles.checkInText}>Check-in</Body>
           </Pressable>
         </View>
@@ -180,12 +181,12 @@ function summarizeLog(log: BodyMeasurementLog, circumferenceUnit: "in" | "cm") {
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
-  checkInButton: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 10, backgroundColor: palette.ink, ...fastTouchStyle },
-  checkInText: { color: palette.surface, fontSize: 13, fontWeight: "700" },
+  checkInButton: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: isIron ? ironMetrics.radius : 10, backgroundColor: palette.action, ...fastTouchStyle },
+  checkInText: { color: palette.onAction, fontSize: 13, fontWeight: "700" },
   sheetScroll: { flexShrink: 1 },
   sheetBody: { gap: spacing.md, paddingHorizontal: spacing.sm, paddingBottom: spacing.sm },
-  sideRow: { flexDirection: "row", gap: spacing.xs, padding: 3, borderRadius: 12, backgroundColor: palette.surfaceAlt },
-  side: { flex: 1, minWidth: 0, minHeight: 34, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xs, ...fastTouchStyle },
+  sideRow: { flexDirection: "row", gap: spacing.xs, padding: 3, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt },
+  side: { flex: 1, minWidth: 0, minHeight: 34, borderRadius: isIron ? ironMetrics.radius : 9, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.xs, ...fastTouchStyle },
   sideActive: { backgroundColor: palette.surface },
   sideText: { color: palette.muted, fontSize: 13, fontWeight: "700" },
   sideTextActive: { color: palette.ink },
@@ -203,7 +204,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   historyDate: { color: palette.ink, fontWeight: "700" },
   historyValues: { color: palette.muted, fontSize: 13, lineHeight: 18 },
   actions: { flexDirection: "row", gap: spacing.xs },
-  iconButton: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center", ...fastTouchStyle },
+  iconButton: { width: 36, height: 36, borderRadius: isIron ? ironMetrics.radius : 10, alignItems: "center", justifyContent: "center", ...fastTouchStyle },
   moreButton: { alignSelf: "center", minHeight: 36, paddingHorizontal: spacing.md, borderRadius: 999, justifyContent: "center", backgroundColor: palette.surfaceAlt, ...fastTouchStyle },
   moreText: { color: palette.ink, fontWeight: "700", fontSize: 13 }
 }));

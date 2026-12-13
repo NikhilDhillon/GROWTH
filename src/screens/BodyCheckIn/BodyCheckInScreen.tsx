@@ -17,6 +17,7 @@ import { bodyMeasurementDefinitions, formatCircumference, type BodyMeasurementKe
 import { formatShortDate, todayIso } from "@/utils/date";
 import { deleteWithConfirmation } from "@/utils/deletion";
 import { createRequestId } from "@/utils/requestId";
+import { iron, ironFont, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
@@ -198,7 +199,7 @@ export function BodyCheckInScreen() {
         {error ? <Body accessibilityRole="alert" style={styles.error}>{error}</Body> : null}
         {saved ? <Body accessibilityLiveRegion="polite">Check-in saved.</Body> : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Save body check-in" disabled={!ready || requestedUnavailable || saving || deletingId !== null} onPress={() => void save()} style={pressableFeedback(styles.primary)}>
-          {saving ? <ActivityIndicator color={palette.surface} /> : null}<Body style={styles.primaryText}>{saving ? "Saving…" : draft.pending ? "Retry save" : draft.expected ? "Save changes" : "Save check-in"}</Body>
+          {saving ? <ActivityIndicator color={palette.onAction} /> : null}<Body style={styles.primaryText}>{saving ? "Saving…" : draft.pending ? "Retry save" : draft.expected ? "Save changes" : "Save check-in"}</Body>
         </Pressable>
     </View>
   );
@@ -222,7 +223,7 @@ export function BodyCheckInScreen() {
         <Label>Bodyweight ({draft.inputUnits.weight})</Label>
         <TextInput
           accessibilityLabel={`Bodyweight (${draft.inputUnits.weight})`}
-          style={styles.input} value={draft.weight} editable={!locked} onChangeText={(weight) => change({ weight })}
+          style={[styles.input, styles.weightInput]} value={draft.weight} editable={!locked} onChangeText={(weight) => change({ weight })}
           keyboardType="decimal-pad" inputMode="decimal" returnKeyType="done" onSubmitEditing={() => void save()}
           placeholder="Weight observed on this date" submitBehavior="blurAndSubmit"
         />
@@ -305,7 +306,8 @@ export function BodyCheckInScreen() {
 function message(error: unknown) { return error instanceof Error ? error.message : "Could not save this check-in. Please retry."; }
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   heading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  input: { minHeight: 48, borderWidth: 1, borderColor: palette.border, borderRadius: 8, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, color: palette.ink, fontSize: 17, backgroundColor: palette.surface },
+  input: { minHeight: 48, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 8, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, color: palette.ink, fontSize: 17, backgroundColor: palette.surface },
+  weightInput: { ...iron({ ...ironFont.bold, fontSize: 32, lineHeight: 36, minHeight: 60, fontVariant: ["tabular-nums" as const] }) },
   notes: { minHeight: 80, textAlignVertical: "top" },
   hint: { color: palette.muted, fontSize: 13 },
   expand: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
@@ -314,17 +316,17 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   field: { gap: spacing.sm, borderTopWidth: 1, borderColor: palette.border, paddingTop: spacing.md },
   sides: { flexDirection: "row", gap: spacing.sm },
   side: { flex: 1, minWidth: 0, gap: spacing.xs },
-  secondary: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: 12, backgroundColor: palette.surfaceAlt },
-  primary: { minHeight: 48, backgroundColor: palette.ink, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, borderRadius: 12, padding: spacing.md },
-  primaryText: { color: palette.surface, fontWeight: "800" },
+  secondary: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt },
+  primary: { minHeight: isIron ? ironMetrics.button : 48, backgroundColor: palette.action, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, borderRadius: isIron ? ironMetrics.radius : 12, padding: spacing.md },
+  primaryText: { color: palette.onAction, fontWeight: "800", ...iron({ ...ironType.button, fontSize: 20, lineHeight: 24 }) },
   secondaryText: { color: palette.ink, fontWeight: "700" },
   conflict: { gap: spacing.sm },
   error: { color: palette.danger },
   historyRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, borderTopWidth: 1, borderColor: palette.border, paddingTop: spacing.md },
   historyCopy: { flex: 1, gap: spacing.xs },
-  historyDate: { color: palette.ink, fontWeight: "800" },
+  historyDate: { color: palette.ink, fontWeight: "800", ...iron({ ...ironType.label, fontSize: 15, lineHeight: 18 }) },
   actions: { flexDirection: "row", gap: spacing.xs },
-  icon: { width: 44, height: 44, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
+  icon: { width: 44, height: 44, borderRadius: isIron ? ironMetrics.radius : 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
   modalLayer: { flex: 1, justifyContent: "center", backgroundColor: palette.overlay, padding: spacing.lg },
-  modalCard: { width: "100%", maxWidth: 460, alignSelf: "center", backgroundColor: palette.surface, borderRadius: 8, padding: spacing.lg, gap: spacing.md }
+  modalCard: { width: "100%", maxWidth: 460, alignSelf: "center", backgroundColor: palette.surface, borderRadius: isIron ? ironMetrics.radius : 8, padding: spacing.lg, gap: spacing.md }
 }));
