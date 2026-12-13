@@ -5,6 +5,7 @@ import { Check, Plus, Trash2, X } from "lucide-react-native";
 import { Body, Label } from "@/components/Text";
 import { MachineProfileDraft } from "@/constants/machineProfiles";
 import { MachineProfile, UnitSystem } from "@/types";
+import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
@@ -131,12 +132,12 @@ export function MachineProfilePanel({
                       <Body style={styles.confirmDeleteText}>{deletingId === profile.id ? "Deleting" : "Delete"}</Body>
                     </Pressable>
                     <Pressable accessibilityLabel={`Cancel deleting ${profile.label}`} onPress={() => setConfirmDeleteId(null)} style={pressableFeedback(styles.tagIconButton)}>
-                      <X size={15} color={active ? palette.surface : palette.ink} />
+                      <X size={15} color={active ? ironOr(palette.background, palette.onAction) : palette.ink} />
                     </Pressable>
                   </>
                 ) : (
                   <Pressable accessibilityLabel={`Delete ${profile.label}`} onPress={() => setConfirmDeleteId(profile.id)} style={pressableFeedback(styles.tagIconButton)}>
-                    <Trash2 size={14} color={active ? palette.surface : palette.muted} />
+                    <Trash2 size={14} color={active ? ironOr(palette.background, palette.onAction) : palette.muted} />
                   </Pressable>
                 )}
               </View>
@@ -152,7 +153,7 @@ export function MachineProfilePanel({
             <TextInput autoFocus style={styles.input} value={tag} onChangeText={setTag} onSubmitEditing={() => void saveTag()}
               placeholder={`e.g. Gym cable A`} placeholderTextColor={palette.muted} returnKeyType="done" accessibilityLabel={`New machine tag for ${exerciseName ?? "this exercise"}`} />
             <Pressable disabled={saving} hitSlop={touchHitSlop} onPress={() => void saveTag()} style={pressableFeedback(styles.primaryButton)}>
-              <Check size={17} color={palette.surface} />
+              <Check size={17} color={palette.onAction} />
               <Body style={styles.primaryButtonText}>{saving ? "Saving" : "Add"}</Body>
             </Pressable>
           </View>
@@ -171,7 +172,7 @@ function formatMachineLoad(load: number, profile: MachineProfile | null, unitSys
 }
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
-  machinePanel: { borderRadius: 14, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm, backgroundColor: palette.surfaceAlt },
+  machinePanel: { borderRadius: isIron ? ironMetrics.radius : 14, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm, backgroundColor: palette.surfaceAlt },
   headerRow: { minHeight: 48, flexDirection: "row", gap: spacing.md, alignItems: "center", ...fastTouchStyle },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   selectedText: { color: palette.ink, fontWeight: "700", fontSize: 15 },
@@ -180,17 +181,17 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   togglePillText: { color: palette.ink, fontWeight: "700", fontSize: 13 },
   profileChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, paddingBottom: spacing.xs },
   profileRow: { minHeight: 36, flexDirection: "row", alignItems: "center", borderRadius: 999, backgroundColor: palette.surface, overflow: "hidden", ...fastTouchStyle },
-  profileRowActive: { backgroundColor: palette.ink },
+  profileRowActive: { backgroundColor: ironOr(palette.ink, palette.action) },
   addChip: { gap: spacing.xs, paddingHorizontal: spacing.md },
   profileSelect: { minHeight: 36, justifyContent: "center", paddingLeft: spacing.md, paddingRight: spacing.sm },
   profileChipText: { color: palette.ink, fontWeight: "700", fontSize: 13 },
-  profileChipTextActive: { color: palette.surface },
+  profileChipTextActive: { color: ironOr(palette.background, palette.onAction) },
   tagIconButton: { width: 32, minHeight: 36, alignItems: "center", justifyContent: "center" },
   confirmDeleteButton: { minHeight: 28, borderRadius: 999, backgroundColor: palette.danger, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm },
   confirmDeleteText: { color: palette.surface, fontWeight: "800", fontSize: 12 },
   tagRow: { flexDirection: "row", gap: spacing.sm, paddingBottom: spacing.xs },
-  input: { minHeight: 44, flex: 1, minWidth: 0, borderWidth: 1, borderColor: palette.border, borderRadius: 12, backgroundColor: palette.surface, paddingHorizontal: spacing.md, color: palette.ink, fontSize: 16, fontWeight: "600" },
-  primaryButton: { minHeight: 44, borderRadius: 12, backgroundColor: palette.ink, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.xs, paddingHorizontal: spacing.md, ...fastTouchStyle },
-  primaryButtonText: { color: palette.surface, fontWeight: "800" },
+  input: { minHeight: 44, flex: 1, minWidth: 0, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surface, paddingHorizontal: spacing.md, color: palette.ink, fontSize: 16, fontWeight: "600" },
+  primaryButton: { minHeight: 44, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.action, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.xs, paddingHorizontal: spacing.md, ...fastTouchStyle },
+  primaryButtonText: { color: palette.onAction, fontWeight: "800" },
   errorText: { color: palette.danger, fontWeight: "700" }
 }));

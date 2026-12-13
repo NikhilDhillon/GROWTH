@@ -5,6 +5,7 @@ import { Body, Label } from "@/components/Text";
 import { ExerciseLoadType } from "@/constants/exercises";
 import { cleanExerciseName, existingExerciseNamed } from "@/services/workouts/customExercises";
 import type { CustomExerciseInput, Exercise, MuscleGroup } from "@/types";
+import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { muscles, spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback } from "@/utils/touch";
@@ -93,24 +94,24 @@ export function NewExerciseForm({ initialName, defaultMuscle, exercises, disable
 }
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
-  form: { gap: spacing.sm, padding: spacing.md, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surfaceAlt },
-  input: { minHeight: 46, borderWidth: 1, borderColor: palette.border, borderRadius: 10, backgroundColor: palette.surface, paddingHorizontal: spacing.md, color: palette.ink, fontSize: 16 },
+  form: { gap: spacing.sm, padding: spacing.md, borderRadius: isIron ? ironMetrics.radius : 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surfaceAlt },
+  input: { minHeight: 46, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 10, backgroundColor: palette.surface, paddingHorizontal: spacing.md, color: palette.ink, fontSize: 16 },
   existing: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   flex: { flex: 1, minWidth: 0 },
-  useButton: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: 999, backgroundColor: palette.ink, justifyContent: "center", ...fastTouchStyle },
-  useText: { color: palette.surface, fontWeight: "800", fontSize: 13 },
+  useButton: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: 999, backgroundColor: palette.action, justifyContent: "center", ...fastTouchStyle },
+  useText: { color: palette.onAction, fontWeight: "800", fontSize: 13 },
   question: { color: palette.muted, fontSize: 12, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase", marginBottom: -2 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   chip: { minHeight: 34, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, justifyContent: "center", ...fastTouchStyle },
-  chipActive: { backgroundColor: palette.ink, borderColor: palette.ink },
+  chipActive: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
   chipText: { color: palette.ink, fontWeight: "700", fontSize: 13 },
-  chipTextActive: { color: palette.surface },
+  chipTextActive: { color: ironOr(palette.background, palette.onAction) },
   hint: { color: palette.muted, fontSize: 13, lineHeight: 18 },
   error: { color: palette.danger, fontSize: 13 },
   actions: { flexDirection: "row", gap: spacing.sm, justifyContent: "flex-end" },
   cancel: { minHeight: 44, paddingHorizontal: spacing.md, justifyContent: "center", ...fastTouchStyle },
   cancelText: { color: palette.ink, fontWeight: "700" },
-  save: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: 10, backgroundColor: palette.ink, justifyContent: "center", ...fastTouchStyle },
+  save: { minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: isIron ? ironMetrics.radius : 10, backgroundColor: palette.action, justifyContent: "center", ...fastTouchStyle },
   saveDisabled: { opacity: 0.4 },
-  saveText: { color: palette.surface, fontWeight: "900" }
+  saveText: { color: palette.onAction, fontWeight: "900" }
 }));

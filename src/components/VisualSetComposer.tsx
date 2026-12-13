@@ -7,6 +7,7 @@ import { ExerciseLoadType } from "@/constants/exercises";
 import type { GuidedObservationContext } from "@/services/guidedWorkout/guidedObservationService";
 import { isPlannedSuggestion } from "@/services/workouts/setCapture";
 import { LoggedSetDraft, UnitSystem } from "@/types";
+import { ironMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
@@ -444,7 +445,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   setLane: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     backgroundColor: palette.surface,
     padding: spacing.sm,
     gap: spacing.sm
@@ -496,7 +497,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   loadCell: {
     width: 116,
     minHeight: 50,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surfaceAlt,
@@ -587,7 +588,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     width: 36,
     height: 40,
     flexShrink: 0,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -602,7 +603,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minHeight: 42,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     backgroundColor: palette.surface,
     paddingHorizontal: spacing.sm,
     color: palette.ink,
@@ -641,7 +642,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   repsStepButton: {
     width: 34,
     height: 42,
-    borderRadius: 10,
+    borderRadius: isIron ? ironMetrics.radius : 10,
     backgroundColor: palette.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",
@@ -726,7 +727,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flex: 1,
     minWidth: 0,
     minHeight: 38,
-    borderRadius: 10,
+    borderRadius: isIron ? ironMetrics.radius : 10,
     backgroundColor: palette.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",
@@ -743,7 +744,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexGrow: 1,
     flexBasis: "45%",
     minHeight: 44,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     backgroundColor: palette.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",
@@ -754,17 +755,17 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     ...fastTouchStyle
   },
   actionPrimary: {
-    backgroundColor: palette.ink
+    backgroundColor: palette.action
   },
   actionPrimaryText: {
-    color: palette.surface
+    color: palette.onAction
   },
   actionText: {
     fontSize: 13
   },
   addButton: {
     minHeight: 44,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: palette.border,
@@ -785,7 +786,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   barDropZone: {
     minHeight: 68,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surface,
@@ -793,7 +794,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     justifyContent: "center"
   },
   plateControls: {
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     backgroundColor: palette.surfaceAlt,
     paddingHorizontal: spacing.sm
   },
@@ -811,7 +812,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     ...fastTouchStyle
   },
   plateSwatch: {

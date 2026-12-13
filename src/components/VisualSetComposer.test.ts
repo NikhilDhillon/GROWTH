@@ -12,6 +12,7 @@ vi.mock("react", async (original) => ({
     return [hooks.slots[index], (next: unknown) => { hooks.slots[index] = typeof next === "function" ? (next as (value: unknown) => unknown)(hooks.slots[index]) : next; }];
   }
 }));
+vi.mock("@/utils/ironTheme", () => ({ isIron: false, ironMetrics: { radius: 6, chipRadius: 4 }, iron: () => ({}) }));
 vi.mock("react-native", () => ({
   Pressable: "Pressable", ScrollView: "ScrollView", StyleSheet: { create: (styles: unknown) => styles },
   TextInput: "TextInput", useWindowDimensions: () => ({ width: 390 }), View: "View"
