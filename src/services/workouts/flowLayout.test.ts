@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { flowDial } from "@/services/workouts/flowDial";
 import {
-  dialLabelFit, flowLoggerViewport, flowMetrics, FlowLayoutInput, ghostScale, heroNumberSize, heroTextWidth, planFlowLayout
+  dialLabelFit, flowLoggerViewport, flowMetrics, FlowLayoutInput, ghostScale, heroNumberSize, heroTextWidth, ironFlowLoggerViewport, ironFlowMetrics,
+  IronFlowLayoutInput, planFlowLayout, planIronFlowLayout
 } from "@/services/workouts/flowLayout";
 
 /** Points and safe-area insets of the phones flow mode has to fit, smallest first. */
@@ -189,5 +190,55 @@ describe("flow mode viewport", () => {
 
   it("caps the content width on wide screens", () => {
     expect(flowLoggerViewport({ width: 1024, height: 1366, insets: { top: 24, bottom: 20 } }).width).toBe(488);
+  });
+});
+
+describe("Iron flow layout on iPhones", () => {
+  const iPhones = { "iPhone SE (3rd gen)": devices["iPhone SE (3rd gen)"], "iPhone 13 mini": devices["iPhone 13 mini"],
+    "iPhone 15 Pro": devices["iPhone 15 Pro"], "iPhone 15 Pro Max": devices["iPhone 15 Pro Max"] };
+  const bench: Omit<IronFlowLayoutInput, "width" | "height"> = { hasLastTime: true, hasNoteRow: true, hasGhost: true, hasNext: true, weightText: "215", repsText: "7" };
+  const ironScenarios: Record<string, { input: Omit<IronFlowLayoutInput, "width" | "height">; titleLines?: 1 | 2; superset?: boolean }> = {
+    "bench press": { input: bench },
+    "pills on two rows": { input: { ...bench, pillsHeight: 80 } },
+    "fixing a logged set": { input: { ...bench, editing: true } },
+    "step choices open": { input: { ...bench, stepsOpen: true } },
+    "heavy decimal load": { input: { ...bench, weightText: "1102.5", repsText: "12" } },
+    // Iron's title shrinks to fit one line, so a superset line is the most the title takes.
+    "everything at once": { input: { ...bench, pillsHeight: 80, editing: true, weightText: "1102.5", repsText: "12" }, superset: true },
+    "last exercise, first time": { input: { ...bench, hasLastTime: false, hasNext: false } }
+  };
+
+  for (const [deviceName, device] of Object.entries(iPhones)) {
+    for (const [scenarioName, scenario] of Object.entries(ironScenarios)) {
+      it(`${deviceName}: ${scenarioName} fits without overlap`, () => {
+        const viewport = ironFlowLoggerViewport(device, { titleLines: scenario.titleLines, superset: scenario.superset });
+        const plan = planIronFlowLayout({ ...scenario.input, ...viewport });
+        expect(plan.fits).toBe(true);
+        expect(plan.total).toBeLessThanOrEqual(viewport.height);
+        expect(plan.blocks.reduce((sum, block) => sum + block.height, 0) + (plan.blocks.length - 1) * ironFlowMetrics.gap).toBe(plan.total);
+        expect(plan.blocks.at(-1)).toEqual({ name: "log", height: plan.logHeight });
+        expect(plan.dialScale).toBeGreaterThanOrEqual(ironFlowMetrics.dialMinScale);
+        expect(plan.dialWidth).toBeLessThanOrEqual(viewport.width);
+        expect(plan.ghostHeight === 0 || plan.ghostHeight >= ironFlowMetrics.ghostMin).toBe(true);
+        expect(plan.numberSize).toBeGreaterThanOrEqual(ironFlowMetrics.numberMin);
+      });
+    }
+  }
+
+  it("keeps the hero numbers big on everyday phones and shrinks the dial first", () => {
+    const pro = planIronFlowLayout({ ...bench, ...ironFlowLoggerViewport(devices["iPhone 15 Pro"]) });
+    expect(pro.numberSize).toBe(ironFlowMetrics.numberLarge);
+    expect(pro.lastTime).toBe(true);
+    expect(pro.noteRow).toBe(true);
+  });
+
+  it("matches the planned layout per iPhone for the bench press screen", () => {
+    const summary = Object.fromEntries(Object.entries(iPhones).map(([name, device]) => {
+      const viewport = ironFlowLoggerViewport(device);
+      const plan = planIronFlowLayout({ ...bench, ...viewport });
+      return [name, { viewport, lastTime: plan.lastTime, noteRow: plan.noteRow, ghostHeight: plan.ghostHeight, numberSize: plan.numberSize,
+        dial: `${plan.dialWidth}x${plan.dialHeight}`, blocks: plan.blocks.map((block) => `${block.name}:${block.height}`).join(" "), total: plan.total }];
+    }));
+    expect(summary).toMatchSnapshot();
   });
 });

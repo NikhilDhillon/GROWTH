@@ -1,5 +1,62 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`Iron flow layout on iPhones > matches the planned layout per iPhone for the bench press screen 1`] = `
+{
+  "iPhone 13 mini": {
+    "blocks": "pills:36 lastTime:30 note:40 hero:130 dial:202 log:96",
+    "dial": "285x202",
+    "ghostHeight": 0,
+    "lastTime": true,
+    "noteRow": true,
+    "numberSize": 112,
+    "total": 594,
+    "viewport": {
+      "height": 594,
+      "width": 335,
+    },
+  },
+  "iPhone 15 Pro": {
+    "blocks": "pills:36 lastTime:30 note:40 hero:130 dial:232 log:96",
+    "dial": "328x232",
+    "ghostHeight": 0,
+    "lastTime": true,
+    "noteRow": true,
+    "numberSize": 112,
+    "total": 624,
+    "viewport": {
+      "height": 625,
+      "width": 353,
+    },
+  },
+  "iPhone 15 Pro Max": {
+    "blocks": "pills:36 lastTime:30 note:40 hero:130 dial:255 log:96",
+    "dial": "361x255",
+    "ghostHeight": 0,
+    "lastTime": true,
+    "noteRow": true,
+    "numberSize": 112,
+    "total": 647,
+    "viewport": {
+      "height": 705,
+      "width": 390,
+    },
+  },
+  "iPhone SE (3rd gen)": {
+    "blocks": "pills:36 lastTime:30 hero:102 dial:200 log:96",
+    "dial": "282x200",
+    "ghostHeight": 0,
+    "lastTime": true,
+    "noteRow": false,
+    "numberSize": 84,
+    "total": 512,
+    "viewport": {
+      "height": 513,
+      "width": 335,
+    },
+  },
+}
+`;
+
 exports[`flow mode layout on phones > matches the planned layout per phone for the Lat Pulldown screen 1`] = `
 {
   "Android compact": {
