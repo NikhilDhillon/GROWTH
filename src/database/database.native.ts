@@ -789,6 +789,20 @@ async function preserveRecoveredDraft(db: Database, draft: ActiveWorkout) {
   });
 }
 
+/** Discards a reviewed recovered draft. Flow mode stays blocked while any remain. Returns the drafts that remain. */
+export async function dismissRecoveredWorkoutDraft(draft: ActiveWorkout): Promise<RecoveredWorkoutDraft[]> {
+  const db = await getDatabase();
+  let remaining: RecoveredWorkoutDraft[] = [];
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    const row = await tx.getFirstAsync<{ value: string }>("SELECT value FROM app_settings WHERE key = ?", ["recovered_workout_drafts"]);
+    const existing: RecoveredWorkoutDraft[] = row ? JSON.parse(row.value) : [];
+    if (!Array.isArray(existing)) throw new Error("Stored recovered drafts are invalid. No data was changed.");
+    remaining = existing.filter((item) => !sameStoredJson(item.draft, draft));
+    await tx.runAsync("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", ["recovered_workout_drafts", JSON.stringify(remaining)]);
+  });
+  return remaining;
+}
+
 export async function saveActiveWorkout(activeWorkout: ActiveWorkout | null): Promise<ActiveWorkout> {
   if (!activeWorkout?.startedAt) throw new Error("Use atomic workout completion or discard to clear an active workout.");
   const db = await getDatabase();

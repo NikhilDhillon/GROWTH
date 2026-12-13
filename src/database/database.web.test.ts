@@ -688,6 +688,19 @@ describe("browser Phase 3 recording lifecycle", () => {
     expect(await firstTab.saveActiveWorkout(candidates[0])).toEqual(data.activeWorkout);
   });
 
+  it("discards a reviewed recovered draft so flow mode can run again", async () => {
+    const firstTab = await adapter();
+    const secondTab = await adapter();
+    const draft = (await firstTab.loadAllData()).activeWorkout!;
+    const candidates = ["A", "B"].map((workoutLabel) => ({ ...draft, workoutLabel }));
+    await Promise.allSettled([firstTab.saveActiveWorkout(candidates[0]), secondTab.saveActiveWorkout(candidates[1])]);
+    expect((await firstTab.loadAllData()).recoveredWorkoutDrafts).toHaveLength(1);
+    expect(await firstTab.dismissRecoveredWorkoutDraft(candidates[1])).toEqual([]);
+    const data = await firstTab.loadAllData();
+    expect(data.recoveredWorkoutDrafts).toEqual([]);
+    expect(data.activeWorkout).toMatchObject({ workoutLabel: "A" });
+  });
+
   it("serializes unrelated document writes with workout recording", async () => {
     const tabA = await adapter();
     const tabB = await adapter();
