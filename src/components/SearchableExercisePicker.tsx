@@ -1,11 +1,16 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Check, ChevronDown, ChevronUp, Plus, Search } from "lucide-react-native";
 import { NewExerciseForm } from "@/components/NewExerciseForm";
 import { Body, SectionTitle } from "@/components/Text";
 import { existingExerciseNamed } from "@/services/workouts/customExercises";
 import type { CustomExerciseInput, Exercise, MuscleGroup } from "@/types";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { useFitnessStore } from "@/store/useFitnessStore";
+import { formatWeightInput } from "@/utils/units";
+import { keyboardDismissProps } from "@/utils/keyboard";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback } from "@/utils/touch";
 
@@ -32,9 +37,16 @@ export function SearchableExercisePicker({ exercises, selectedId, onSelect, labe
   const [creating, setCreating] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  // Phones (Iron): filter by muscle with underline tabs, and show your best e1RM on each row.
+  const [muscle, setMuscle] = useState("All");
+  const points = useFitnessStore((state) => isIron ? state.exercisePoints : null);
+  const unitSystem = useFitnessStore((state) => state.unitSystem) ?? "lb";
+  const best = new Map<number, number>();
+  for (const point of points ?? []) if (point.estimated1RM > (best.get(point.exerciseId) ?? 0)) best.set(point.exerciseId, point.estimated1RM);
+  const muscles = isIron ? ["All", ...[...new Set(exercises.map((exercise) => exercise.primary_muscle))].sort()] : [];
   const selected = exercises.find((exercise) => exercise.id === selectedId);
-  const matches = matchingExercises(exercises, query);
-  const showingSuggestions = !expanded && !query.trim() && Boolean(suggested?.length);
+  const matches = matchingExercises(exercises, query).filter((exercise) => muscle === "All" || exercise.primary_muscle === muscle);
+  const showingSuggestions = !expanded && !query.trim() && muscle === "All" && Boolean(suggested?.length);
   const visible = expanded || query.trim() ? matches : showingSuggestions ? suggested!.slice(0, 6) : matches.slice(0, 6);
   const canCreate = Boolean(onCreate) && Boolean(query.trim()) && !existingExerciseNamed(exercises, query);
   function choose(exerciseId: number) {
@@ -57,7 +69,11 @@ export function SearchableExercisePicker({ exercises, selectedId, onSelect, labe
       <TextInput editable={!disabled} accessibilityLabel={`Search ${label.toLowerCase()}s`} value={query} onChangeText={setQuery}
         placeholder="Search by name or muscle" placeholderTextColor={palette.muted} returnKeyType="search" autoCapitalize="none" autoCorrect={false} style={styles.input} />
     </View>
-    {showingSuggestions ? <Body style={styles.sectionLabel}>{suggestedLabel}</Body> : null}
+    {isIron && muscles.length > 2 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} {...keyboardDismissProps}>
+      <SegmentedControl variant="pills" accessibilityLabel="Filter by muscle" options={muscles.map((key) => ({ key, label: key }))} value={muscle}
+        onChange={(next) => { setMuscle(next); if (next !== "All") setExpanded(true); }} />
+    </ScrollView> : null}
+    {showingSuggestions && muscle === "All" ? <Body style={styles.sectionLabel}>{suggestedLabel}</Body> : null}
     <View style={styles.list}>
       {visible.map((exercise, index) => {
         const active = selectedId === exercise.id;
@@ -65,7 +81,8 @@ export function SearchableExercisePicker({ exercises, selectedId, onSelect, labe
           accessibilityLabel={`Select ${exercise.name}`} accessibilityState={{ selected: active }}
           disabled={disabled} onPress={() => choose(exercise.id)} style={pressableFeedback([styles.option, index > 0 && styles.optionDivided])}>
           <Body numberOfLines={1} style={[styles.optionName, active && styles.optionNameActive]}>{exercise.name}</Body>
-          <Body style={styles.muscle}>{exercise.primary_muscle}</Body>
+          {isIron ? <Body style={styles.best} accessibilityLabel={best.has(exercise.id) ? `best e1RM ${formatWeightInput(best.get(exercise.id)!, unitSystem)}` : "no best yet"}>
+            {best.has(exercise.id) ? formatWeightInput(best.get(exercise.id)!, unitSystem) : "—"}</Body> : <Body style={styles.muscle}>{exercise.primary_muscle}</Body>}
           <View style={styles.checkSlot}>{active ? <Check size={16} color={palette.ink} /> : null}</View>
         </Pressable>;
       })}
@@ -87,15 +104,16 @@ export function SearchableExercisePicker({ exercises, selectedId, onSelect, labe
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   selection: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.md, ...fastTouchStyle },
   caption: { fontSize: 12 },
-  changePill: { minHeight: 32, paddingHorizontal: spacing.md, borderRadius: 999, backgroundColor: palette.surfaceAlt, justifyContent: "center" },
+  changePill: { minHeight: 32, paddingHorizontal: spacing.md, borderRadius: 999, backgroundColor: palette.surfaceAlt, justifyContent: "center", ...iron({ borderRadius: ironMetrics.radius }) },
   change: { color: palette.ink, fontWeight: "700", fontSize: 13 },
   container: { gap: spacing.sm },
-  searchField: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: 12, backgroundColor: palette.surface },
+  searchField: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surface, ...iron({ borderRadius: ironMetrics.radius, minHeight: 48 }) },
   input: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 16, color: palette.ink },
-  list: { borderRadius: 12, backgroundColor: palette.surfaceAlt, overflow: "hidden" },
-  option: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: "row", alignItems: "center", gap: spacing.sm, ...fastTouchStyle },
-  optionDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border },
-  optionName: { flex: 1, minWidth: 0, color: palette.ink, fontWeight: "600" },
+  list: { borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt, overflow: "hidden", ...iron({ borderRadius: 0, backgroundColor: "transparent", borderBottomWidth: 1, borderBottomColor: palette.border }) },
+  option: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: "row", alignItems: "center", gap: spacing.sm, ...fastTouchStyle, ...iron({ minHeight: 52, paddingHorizontal: 0 }) },
+  best: { color: palette.ink, ...ironType.rowValue, minWidth: 44, textAlign: "right" },
+  optionDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, ...iron({ borderTopWidth: 1 }) },
+  optionName: { flex: 1, minWidth: 0, color: palette.ink, fontWeight: "600", ...iron({ ...ironType.body }) },
   optionNameActive: { fontWeight: "800" },
   muscle: { color: palette.muted, fontSize: 13 },
   checkSlot: { width: 18, alignItems: "flex-end" },
