@@ -27,6 +27,7 @@ import { createRequestId } from "@/utils/requestId";
 import { confirmDeletion } from "@/utils/deletion";
 import { sameStoredJson } from "@/database/workoutWrite";
 import { todayIso } from "@/utils/date";
+import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
@@ -372,7 +373,7 @@ export function WorkoutScreen() {
         {committedRef.current && pendingSave ? <Pressable accessibilityRole="button" onPress={() => void cleanupAcknowledgedDraft()} style={pressableFeedback(styles.primaryButton)}><Body style={styles.primaryButtonText}>Retry draft cleanup</Body></Pressable> : null}
         {workoutError ? <Body accessibilityRole="alert" style={styles.errorText}>{workoutError}</Body> : null}
         <Pressable accessibilityRole="button" disabled={!ready || !selectedExercise || workoutSaveState === "saving" || workoutSaveState === "saved"} hitSlop={touchHitSlop} style={pressableFeedback(styles.primaryButton)} onPress={handleSave}>
-          {workoutSaveState === "saving" ? <ActivityIndicator color={palette.surface} /> : workoutSaveState === "saved" ? <Check size={19} color={palette.surface} /> : <Save size={19} color={palette.surface} />}
+          {workoutSaveState === "saving" ? <ActivityIndicator color={palette.onAction} /> : workoutSaveState === "saved" ? <Check size={19} color={palette.onAction} /> : <Save size={19} color={palette.onAction} />}
           <Body style={styles.primaryButtonText}>{workoutSaveState === "saving" ? "Saving" : workoutSaveState === "saved" ? "Added" : pendingSave ? "Retry save" : "Save workout"}</Body>
         </Pressable>
 
@@ -430,22 +431,22 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   exerciseButton: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     paddingVertical: 10,
     paddingHorizontal: 12,
     backgroundColor: palette.surface,
     ...fastTouchStyle
   },
   exerciseButtonActive: {
-    backgroundColor: palette.ink,
-    borderColor: palette.ink
+    backgroundColor: ironOr(palette.ink, palette.action),
+    borderColor: ironOr(palette.ink, palette.action)
   },
   exerciseText: {
     color: palette.ink,
     fontWeight: "800"
   },
   exerciseTextActive: {
-    color: palette.surface
+    color: ironOr(palette.background, palette.onAction)
   },
   rowBetween: {
     flexDirection: "row",
@@ -455,7 +456,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.md,
     minWidth: 0
   },
-  performanceSummary: { gap: spacing.xs, backgroundColor: palette.surfaceAlt, borderRadius: 8, padding: spacing.md },
+  performanceSummary: { gap: spacing.xs, backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 8, padding: spacing.md },
   performanceValues: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   reuseButton: { minHeight: 38, paddingHorizontal: spacing.md, borderRadius: 999, backgroundColor: palette.surfaceAlt,
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
@@ -478,7 +479,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surface,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     paddingHorizontal: spacing.md,
     color: palette.ink,
     fontSize: 16,
@@ -491,7 +492,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   kindButton: {
     minHeight: 40,
     flexShrink: 0,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     justifyContent: "center",
@@ -515,7 +516,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   barCalculator: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     padding: spacing.md,
     gap: spacing.sm,
     backgroundColor: palette.surfaceAlt
@@ -525,7 +526,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     justifyContent: "center",
     backgroundColor: palette.surface,
     ...fastTouchStyle
@@ -557,7 +558,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   barSleeve: {
     width: 16,
     height: 10,
-    backgroundColor: palette.ink
+    backgroundColor: palette.action
   },
   plateStack: {
     minWidth: 48,
@@ -582,7 +583,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minWidth: 94,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     padding: spacing.xs,
     gap: spacing.xs,
     alignItems: "center",
@@ -633,7 +634,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     width: 42,
     height: 42,
     flexShrink: 0,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -647,7 +648,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   secondaryButton: {
     minHeight: 44,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -663,8 +664,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   primaryButton: {
     minHeight: 48,
-    borderRadius: 8,
-    backgroundColor: palette.ink,
+    borderRadius: isIron ? ironMetrics.radius : 8,
+    backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
@@ -672,7 +673,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     ...fastTouchStyle
   },
   primaryButtonText: {
-    color: palette.surface,
+    color: palette.onAction,
     fontWeight: "900"
   },
   errorText: {
