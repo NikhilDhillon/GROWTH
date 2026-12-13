@@ -22,6 +22,18 @@ export function nextTrainingDay(days: TrainingSplitDay[], todayKey: string | und
   return null;
 }
 
+/**
+ * The saved split's training days as sessions to choose from, starting today (or, on a rest
+ * day, the next training day) and wrapping the week. Days that train the same muscles stay
+ * separate: each keeps its own exercise list.
+ */
+export function splitSessionDays(days: TrainingSplitDay[], todayKey: string | undefined) {
+  const start = Math.max(0, weekOrder.indexOf(todayKey ?? "mon"));
+  return weekOrder.map((_, offset) => weekOrder[(start + offset) % 7])
+    .map((key) => days.find((day) => day.key === key))
+    .filter((day): day is TrainingSplitDay => Boolean(day?.muscles.length));
+}
+
 /** "Scheduled Sun & Wed" — where a workout falls in the saved schedule, reading the week from Sunday. */
 export function scheduledDays(days: TrainingSplitDay[], muscles: readonly string[]) {
   const matches = ["sun", ...weekOrder.slice(0, 6)].map((key) => days.find((day) => day.key === key))
