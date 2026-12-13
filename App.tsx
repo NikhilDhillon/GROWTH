@@ -6,7 +6,7 @@ import { DefaultTheme, CommonActions, NavigationContainer, createNavigationConta
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { StatusBar } from "expo-status-bar";
 import { BarChart3, Dumbbell, Home, ListChecks, Plus, Settings, Users } from "lucide-react-native";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,7 +15,9 @@ import { Avatar } from "@/components/Avatar";
 import { LogoMark } from "@/components/LogoMark";
 import { BottomSheet } from "@/components/BottomSheet";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { spacing } from "@/utils/theme";
+import { iron, ironFont, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
+import { WorkoutStrip } from "@/components/WorkoutStrip";
+import { spacing, type ThemePalette } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { HomeScreen } from "@/screens/Home/HomeScreen";
@@ -32,12 +34,14 @@ import { LogsScreen } from "@/screens/Logs/LogsScreen";
 import { SocialScreen } from "@/screens/Social/SocialScreen";
 import { FlowWorkoutScreen, GuidedWorkoutScreen } from "@/screens/Workout/GuidedWorkoutScreen";
 import { WorkoutSummaryScreen } from "@/screens/Workout/WorkoutSummaryScreen";
-import { appLinking, navigationSection, routeTitles } from "@/navigation/appNavigation";
+import { appLinking, navigationSection, routesWithoutOtherWorkouts, routeTitles, workoutRoute, withoutReorder } from "@/navigation/appNavigation";
+import { defaultFlowMode } from "@/constants/defaultFlowMode";
+import { endWorkoutActivity } from "@/services/workouts/workoutActivity";
 import type { AppRouteName, PrimaryRouteName, RootStackParamList } from "@/navigation/appNavigation";
 import { keyboardScrollProps } from "@/utils/keyboard";
 
 type CurrentRouteName = AppRouteName;
-type NavIcon = ComponentType<{ color: string; size: number }>;
+type NavIcon = ComponentType<{ color: string; size: number; strokeWidth?: number }>;
 type Destination = { key: string; name: AppRouteName; label: string; Icon: NavIcon; params?: Record<string, unknown> };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -65,6 +69,39 @@ const moreRoutes: Destination[] = [
   { key: "Social", name: "Social", label: "Social", Icon: Users },
   { key: "Settings", name: "Settings", label: "Settings", Icon: Settings },
 ];
+// The phone apps' tabs are TRAIN · LIFTS · LOG · CREW. Record's weigh-in lives on TRAIN and its quick
+// log in the start sheet; the Record route itself stays for deep links. Web keeps the tabs above.
+const ironTabs: Destination[] = [
+  { key: "Home", name: "Home", label: "Train", Icon: Home },
+  { key: "Progress", name: "Progress", label: "Lifts", Icon: BarChart3 },
+  { key: "Logs", name: "Logs", label: "Log", Icon: ListChecks },
+  { key: "Social", name: "Social", label: "Crew", Icon: Users }
+];
+const ironMoreRoutes: Destination[] = [
+  { key: "Exercises", name: "Exercises", label: "Exercises", Icon: Dumbbell },
+  { key: "Settings", name: "Settings", label: "Settings", Icon: Settings }
+];
+const tabRoutes = isIron ? ironTabs : primaryRoutes;
+const menuRoutes = isIron ? ironMoreRoutes : moreRoutes;
+
+/** Which phone tab a screen belongs to. */
+function ironSection(route: AppRouteName): AppRouteName | null {
+  if (["Home", "Record", "Log", "ActiveWorkout", "FlowWorkout", "BodyCheckIn"].includes(route)) return "Home";
+  if (["Progress", "Bodyweight"].includes(route)) return "Progress";
+  if (["Logs", "WorkoutSummary"].includes(route)) return "Logs";
+  if (route === "Social") return "Social";
+  return null;
+}
+const workoutScreens: AppRouteName[] = ["ActiveWorkout", "FlowWorkout", "WorkoutSummary"];
+
+/**
+ * iPhone tabs cross-fade quickly instead of sliding in. Each switch is a stack push, and iOS
+ * ignores touches until a push finishes, so the slide swallowed the first scroll after a switch.
+ * Not "none": with no transition the screen underneath kept receiving the touches.
+ */
+function ironTabOptions(route: AppRouteName) {
+  return isIron && ironTabs.some((tab) => tab.name === route) ? { animation: "fade" as const, animationDuration: 150 } : undefined;
+}
 
 export default function App() {
   const { palette, styles, colorScheme } = useStyles();
@@ -72,6 +109,11 @@ export default function App() {
   const hydrate = useFitnessStore((state) => state.hydrate);
   const loading = useFitnessStore((state) => state.loading);
   const currentUser = useFitnessStore((state) => state.currentUser);
+  const hasActiveWorkout = useFitnessStore((state) => Boolean(state.activeWorkout));
+  // iPhone: the Lock Screen's workout ends with the workout (finished, discarded or signed out).
+  useEffect(() => {
+    if (!loading && !hasActiveWorkout) endWorkoutActivity();
+  }, [loading, hasActiveWorkout]);
   const dataError = useFitnessStore((state) => state.dataError);
   const dataLoading = useFitnessStore((state) => state.dataLoading);
   const operationNotice = useFitnessStore((state) => state.operationNotice);
@@ -170,9 +212,11 @@ export default function App() {
   if (loading) {
     return (
       <SafeAreaProvider>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: palette.background }}>
-          <ActivityIndicator color={palette.ink} />
-        </View>
+        {isIron ? <LaunchSkeleton /> : (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: palette.background }}>
+            <ActivityIndicator color={palette.ink} />
+          </View>
+        )}
       </SafeAreaProvider>
     );
   }
@@ -182,18 +226,7 @@ export default function App() {
       {Platform.OS === "web" ? <Analytics /> : null}
       <NavigationContainer theme={{ ...DefaultTheme, dark: colorScheme === "dark", colors: { ...DefaultTheme.colors, primary: palette.accent, background: palette.background, card: palette.surface, text: palette.ink, border: palette.border, notification: palette.danger } }} key={currentUser?.id ?? "guest"} ref={navigationRef} documentTitle={{ enabled: false }} linking={{ ...appLinking, enabled: Boolean(currentUser) && !isPasswordRecovery }} onReady={updateActiveRoute} onStateChange={updateActiveRoute}>
         <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
-        {dataError || operationNotice ? (
-          <View style={{ backgroundColor: palette.surface, borderBottomWidth: 1, borderColor: palette.border, padding: spacing.md, gap: spacing.sm }}>
-            <Text accessibilityRole="alert" style={{ color: palette.ink }}>
-              {dataError ? `Could not refresh data. Your saved records are preserved. ${dataError}` : operationNotice}
-            </Text>
-            {dataError ? (
-              <Pressable accessibilityRole="button" disabled={dataLoading} onPress={() => void hydrate()} style={pressableFeedback({ paddingVertical: spacing.sm })}>
-                <Text style={{ color: palette.ink, fontWeight: "700" }}>{dataLoading ? "Retrying…" : "Retry loading"}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
+        {!isIron && (dataError || operationNotice) ? noticeBanner(palette, { dataError, operationNotice, dataLoading, hydrate }) : null}
         {isPasswordRecovery ? (
           <AuthScreen
             forcePasswordUpdate
@@ -208,6 +241,7 @@ export default function App() {
           <View style={[styles.appShell, isLaptopWeb && !focused && styles.appShellWithSidebar]}>
             {isLaptopWeb && !focused ? <AppSidebar activeRouteName={activeRouteName} onNavigate={navigateApp} /> : null}
             <Stack.Navigator
+              UNSTABLE_router={isIron ? withoutReorder : undefined}
               screenOptions={({ route }) => ({
                 header: () =>
                   (
@@ -220,7 +254,7 @@ export default function App() {
               })}
             >
               {appRoutes.map((route) => (
-                <Stack.Screen key={route.name} name={route.name} component={route.component} getId={() => route.name} />
+                <Stack.Screen key={route.name} name={route.name} component={route.component} getId={() => route.name} options={ironTabOptions(route.name)} />
               ))}
               <Stack.Screen name="GuidedWorkoutSettings" component={GuidedWorkoutSettingsScreen} getId={() => "GuidedWorkoutSettings"} />
               <Stack.Screen name="BodyCheckIn" component={BodyCheckInScreen} getId={() => "BodyCheckIn"} />
@@ -228,6 +262,14 @@ export default function App() {
               <Stack.Screen name="FlowWorkout" component={FlowWorkoutScreen} getId={() => "FlowWorkout"} options={{ headerShown: false, animation: "fade" }} />
               <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} getId={({ params }) => params?.workoutId} />
             </Stack.Navigator>
+            {isIron && !focused && !workoutScreens.includes(activeRouteName) ? <WorkoutStrip onOpen={() => {
+              const workout = useFitnessStore.getState();
+              const to = workoutRoute(workout.guidedWorkoutPreferences?.flowMode ?? defaultFlowMode);
+              if (navigationRef.isReady()) navigationRef.dispatch((state) => {
+                const routes = routesWithoutOtherWorkouts(state.routes, to, `${to}-${Date.now().toString(36)}`);
+                return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
+              });
+            }} /> : null}
             {!isLaptopWeb && !focused ? <MobileNavigation activeRouteName={activeRouteName} onNavigate={navigateApp} /> : null}
             {currentUser ? <AccountMenu visible={accountMenuOpen} name={displayName(currentUser.name, currentUser.email)} email={currentUser.email} onClose={() => setAccountMenuOpen(false)} onNavigate={navigateApp} /> : null}
           </View>
@@ -258,20 +300,42 @@ function isAppRouteName(value: unknown): value is AppRouteName {
   return typeof value === "string" && value in routeTitles;
 }
 
+/** Data errors and one-off notices: under the header on phones, above the app on web. */
+function noticeBanner(palette: ThemePalette, notice: { dataError: string | null; operationNotice: string | null; dataLoading: boolean; hydrate: () => unknown }) {
+  const { dataError, operationNotice, dataLoading, hydrate } = notice;
+  return (
+    <View style={{ backgroundColor: palette.surface, borderBottomWidth: 1, borderColor: palette.border, padding: spacing.md, gap: spacing.sm }}>
+      <Text accessibilityRole="alert" style={{ color: palette.ink, ...iron(ironType.detail) }}>
+        {dataError ? `Could not refresh data. Your saved records are preserved. ${dataError}` : operationNotice}
+      </Text>
+      {dataError ? (
+        <Pressable accessibilityRole="button" disabled={dataLoading} onPress={() => void hydrate()} style={pressableFeedback({ paddingVertical: spacing.sm })}>
+          <Text style={{ color: palette.ink, fontWeight: "700" }}>{dataLoading ? "Retrying…" : "Retry loading"}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function AppHeader({ currentRouteName, currentUserName, onOpenMenu }: {
   currentRouteName: CurrentRouteName;
   currentUserName: string;
   onOpenMenu: () => void;
 }) {
   const { palette, styles } = useStyles();
+  const dataError = useFitnessStore((state) => state.dataError);
+  const operationNotice = useFitnessStore((state) => state.operationNotice);
+  const dataLoading = useFitnessStore((state) => state.dataLoading);
+  const hydrate = useFitnessStore((state) => state.hydrate);
   return (
     <SafeAreaView style={styles.headerSafe} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle} numberOfLines={1}>{routeTitles[currentRouteName]}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{isIron ? ironTitles[currentRouteName] ?? routeTitles[currentRouteName] : routeTitles[currentRouteName]}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={`Account menu for ${currentUserName}`} hitSlop={touchHitSlop} onPress={onOpenMenu} style={pressableFeedback(styles.accountButton)}>
           <Avatar name={currentUserName} />
         </Pressable>
       </View>
+      {isIron && (dataError || operationNotice) ? noticeBanner(palette, { dataError, operationNotice, dataLoading, hydrate }) : null}
     </SafeAreaView>
   );
 }
@@ -281,13 +345,14 @@ function MobileNavigation({ activeRouteName, onNavigate }: {
   onNavigate: (destination: Destination) => void;
 }) {
   const { palette, styles } = useStyles();
-  const section = navigationSection(activeRouteName);
+  const section = isIron ? ironSection(activeRouteName) : navigationSection(activeRouteName);
   return <SafeAreaView style={styles.bottomSafe} edges={["bottom", "left", "right"]}>
     <View style={styles.bottomBar}>
-      {primaryRoutes.map((route) => {
+      {tabRoutes.map((route) => {
         const selected = section === route.name;
         const Icon = route.Icon;
-        return <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={route.label} accessibilityState={{ selected }} onPress={() => onNavigate(route)} style={pressableFeedback([styles.bottomItem, selected && styles.bottomItemActive])}><Icon size={22} color={selected ? palette.ink : palette.muted} /><Text style={[styles.bottomLabel, selected && styles.menuItemTextActive]}>{route.label}</Text></Pressable>;
+        const tint = selected ? isIron ? palette.accent : palette.ink : palette.muted;
+        return <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={route.label} accessibilityState={{ selected }} onPress={() => onNavigate(route)} style={pressableFeedback([styles.bottomItem, selected && styles.bottomItemActive])}>{isIron ? <Icon size={22} color={tint} strokeWidth={2.2} /> : <Icon size={22} color={tint} />}<Text style={[styles.bottomLabel, selected && styles.menuItemTextActive, selected && isIron && { color: palette.accent }]}>{route.label}</Text></Pressable>;
       })}
     </View>
   </SafeAreaView>;
@@ -309,9 +374,24 @@ function AccountMenu({ visible, name, email, onClose, onNavigate }: { visible: b
         <Text numberOfLines={1} style={styles.accountName}>{name}</Text>
         {email && email !== name ? <Text numberOfLines={1} style={styles.accountEmail}>{email}</Text> : null}
       </View>
-      {moreRoutes.map((destination) => <DestinationButton key={destination.key} destination={destination} onNavigate={onNavigate} />)}
+      {menuRoutes.map((destination) => <DestinationButton key={destination.key} destination={destination} onNavigate={onNavigate} />)}
     </View>
   </Modal>;
+}
+
+/** The phone apps name their tabs differently; other screens keep their titles. */
+const ironTitles: Partial<Record<AppRouteName, string>> = { Home: "Train", Progress: "Lifts", Logs: "Log", Social: "Crew", Record: "Weigh in" };
+
+/** Iron never shows a centred spinner: grey bars where the first screen will draw. */
+function LaunchSkeleton() {
+  const { styles } = useStyles();
+  return <SafeAreaView style={styles.skeleton} edges={["top", "left", "right", "bottom"]} accessibilityLabel="Loading your training" accessibilityRole="progressbar">
+    <View style={[styles.skeletonBar, { width: "40%", height: 14 }]} />
+    <View style={[styles.skeletonBar, { width: "70%", height: 40 }]} />
+    <View style={[styles.skeletonBar, { height: 76 }]} />
+    <View style={[styles.skeletonBar, { height: 60 }]} />
+    <View style={styles.skeletonGrid}>{[0, 1, 2, 3].map((index) => <View key={index} style={[styles.skeletonBar, styles.skeletonTile]} />)}</View>
+  </SafeAreaView>;
 }
 
 function AppSidebar({ activeRouteName, onNavigate }: { activeRouteName: CurrentRouteName; onNavigate: (destination: Destination) => void }) {
@@ -336,22 +416,27 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   appShellWithSidebar: {
     paddingLeft: 248
   },
-  bottomSafe: { backgroundColor: palette.surface, borderTopWidth: 1, borderColor: palette.border },
-  bottomBar: { flexDirection: "row", paddingHorizontal: spacing.xs, paddingVertical: spacing.xs, gap: 2 },
+  bottomSafe: { backgroundColor: palette.surface, borderTopWidth: 1, borderColor: palette.border, ...iron({ backgroundColor: palette.background }) },
+  bottomBar: { flexDirection: "row", paddingHorizontal: spacing.xs, paddingVertical: spacing.xs, gap: 2, ...iron({ paddingVertical: 0 }) },
+  skeleton: { flex: 1, backgroundColor: palette.background, paddingHorizontal: ironMetrics.margin, paddingTop: spacing.xxl, gap: spacing.lg },
+  skeletonBar: { height: 20, borderRadius: 4, backgroundColor: palette.surfaceAlt },
+  skeletonGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+  skeletonTile: { width: "47%", height: 96 },
   accountButton: { borderRadius: 999 },
   accountBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: palette.overlay },
-  accountMenu: { position: "absolute", right: spacing.md, width: 232, maxWidth: "90%", paddingBottom: spacing.xs, borderRadius: 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, overflow: "hidden" },
+  accountMenu: { position: "absolute", right: spacing.md, width: 232, maxWidth: "90%", paddingBottom: spacing.xs, borderRadius: isIron ? ironMetrics.radius : 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, overflow: "hidden" },
   accountWho: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border, marginBottom: spacing.xs, gap: 2 },
   accountName: { color: palette.ink, fontSize: 15, fontWeight: "700" },
   accountEmail: { color: palette.muted, fontSize: 12 },
-  bottomItem: { flex: 1, minWidth: 44, minHeight: 56, borderRadius: 8, alignItems: "center", justifyContent: "center", gap: 4 },
-  bottomItemActive: { backgroundColor: palette.accentSoft },
-  bottomLabel: { color: palette.muted, fontSize: 11, fontWeight: "800" },
+  bottomItem: { flex: 1, minWidth: 44, minHeight: 56, borderRadius: 8, alignItems: "center", justifyContent: "center", gap: 4, ...iron({ borderRadius: 0 }) },
+  bottomItemActive: { backgroundColor: palette.accentSoft, ...iron({ backgroundColor: "transparent" }) },
+  bottomLabel: { color: palette.muted, fontSize: 11, fontWeight: "800", ...iron({ ...ironType.label }) },
   sidebarGroup: { color: palette.muted, fontSize: 12, fontWeight: "800", padding: spacing.md },
   headerSafe: {
     backgroundColor: palette.surface,
     borderBottomColor: palette.border,
-    borderBottomWidth: 1
+    borderBottomWidth: 1,
+    ...iron({ backgroundColor: palette.background })
   },
   header: {
     minHeight: 58,
@@ -362,7 +447,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm
+    paddingVertical: spacing.sm,
+    ...iron({ minHeight: 52, paddingHorizontal: ironMetrics.margin })
   },
   sidebarSafe: {
     position: "absolute",
@@ -402,7 +488,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flex: 1,
     color: palette.ink,
     fontSize: 19,
-    fontWeight: "900"
+    fontWeight: "900",
+    ...iron({ ...ironFont.heavy, fontSize: 20, letterSpacing: 2, textTransform: "uppercase" as const })
   },
   menuItem: {
     minHeight: 52,
