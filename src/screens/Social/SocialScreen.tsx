@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { Check, Copy, Link, RefreshCw, Share2, Trash2, Trophy, UserPlus, Users, X } from "lucide-react-native";
+import { Check, ChevronDown, Copy, Link, RefreshCw, Share2, Trash2, Trophy, UserPlus, Users, X } from "lucide-react-native";
+import { BottomSheet } from "@/components/BottomSheet";
+import { iron, ironFont, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
 
 import { Panel } from "@/components/Panel";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -28,6 +30,7 @@ const tabs: Array<{ key: SocialTab; label: string }> = [
 export function SocialScreen() {
   const { palette, styles } = useStyles();
   const currentUser = useFitnessStore((state) => state.currentUser);
+  const [pickingExercise, setPickingExercise] = useState(false);
   const exercises = useFitnessStore((state) => state.exercises);
   const socialData = useFitnessStore((state) => state.socialData);
   const socialLoading = useFitnessStore((state) => state.socialLoading);
@@ -103,6 +106,8 @@ export function SocialScreen() {
     setInviteCode("");
   }
 
+  const exerciseLabel = (exerciseId: number | null | undefined) => exercises.find((item) => item.id === exerciseId)?.name
+    ?? socialData.leaderboard.find((entry) => entry.exercise_id === exerciseId)?.exercise_name ?? "Exercise";
   return (
     <Screen>
 
@@ -138,7 +143,20 @@ export function SocialScreen() {
                 {socialLoading ? <ActivityIndicator color={palette.ink} /> : <RefreshCw size={18} color={palette.ink} />}
               </Pressable>
             </View>
-            <View style={styles.chipRow}>
+            {isIron && availableExerciseIds.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Exercise, ${exerciseLabel(selectedExerciseId)}. Change exercise`}
+              onPress={() => setPickingExercise(true)} style={pressableFeedback(styles.ironPicker)}>
+              <Body numberOfLines={1} style={styles.ironPickerText}>{exerciseLabel(selectedExerciseId)}</Body>
+              <ChevronDown size={18} color={palette.muted} />
+            </Pressable> : null}
+            {isIron && pickingExercise ? <BottomSheet eyebrow="Crew" title="Exercise" onClose={() => setPickingExercise(false)}>
+              {availableExerciseIds.map((exerciseId, index) => <Pressable key={exerciseId} accessibilityRole="button" accessibilityState={{ selected: selectedExerciseId === exerciseId }}
+                onPress={() => { setSelectedExerciseId(exerciseId); setPickingExercise(false); }} style={pressableFeedback([styles.ironPickRow, index > 0 && styles.ironPickDivided])}>
+                <Body numberOfLines={1} style={styles.ironPickName}>{exerciseLabel(exerciseId)}</Body>
+                {selectedExerciseId === exerciseId ? <Check size={18} color={palette.accent} /> : null}
+              </Pressable>)}
+            </BottomSheet> : null}
+            {isIron && !availableExerciseIds.length ? <Body>Log an eligible workout or invite friends to start a leaderboard.</Body> : null}
+            {isIron ? null : <View style={styles.chipRow}>
               {availableExerciseIds.map((exerciseId) => {
                 const exercise = exercises.find((item) => item.id === exerciseId);
                 const label = exercise?.name ?? socialData.leaderboard.find((entry) => entry.exercise_id === exerciseId)?.exercise_name ?? "Exercise";
@@ -149,7 +167,7 @@ export function SocialScreen() {
                 );
               })}
               {!availableExerciseIds.length ? <Body>Log an eligible workout or invite friends to start a leaderboard.</Body> : null}
-            </View>
+            </View>}
           </Panel>
 
           <Panel>
@@ -267,7 +285,7 @@ export function SocialScreen() {
               <UserPlus size={22} color={palette.accent} />
             </View>
             <Pressable onPress={() => void createFriendInvite()} style={pressableFeedback(styles.primaryButton)}>
-              <Link size={18} color={palette.surface} />
+              <Link size={18} color={palette.onAction} />
               <Body style={styles.primaryButtonText}>{socialLoading ? "Creating..." : "Create invite"}</Body>
             </Pressable>
             {inviteValue ? (
@@ -315,7 +333,7 @@ export function SocialScreen() {
               value={inviteCode}
             />
             <Pressable onPress={() => void acceptCode()} style={pressableFeedback(styles.primaryButton)}>
-              <UserPlus size={18} color={palette.surface} />
+              <UserPlus size={18} color={palette.onAction} />
               <Body style={styles.primaryButtonText}>Accept invite</Body>
             </Pressable>
           </Panel>
@@ -366,7 +384,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   segmentButton: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -374,8 +392,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     paddingHorizontal: spacing.sm
   },
   segmentButtonActive: {
-    backgroundColor: palette.ink,
-    borderColor: palette.ink
+    backgroundColor: palette.action,
+    borderColor: palette.action
   },
   segmentText: {
     color: palette.ink,
@@ -383,7 +401,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     textAlign: "center"
   },
   segmentTextActive: {
-    color: palette.surface
+    color: palette.onAction
   },
   panelHeaderText: {
     flex: 1,
@@ -412,26 +430,26 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   chip: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     backgroundColor: palette.surface
   },
   chipActive: {
-    backgroundColor: palette.ink,
-    borderColor: palette.ink
+    backgroundColor: ironOr(palette.ink, palette.action),
+    borderColor: ironOr(palette.ink, palette.action)
   },
   chipText: {
     color: palette.ink,
     fontWeight: "800"
   },
   chipTextActive: {
-    color: palette.surface
+    color: ironOr(palette.background, palette.onAction)
   },
   iconButton: {
     width: 42,
     height: 42,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.surfaceAlt,
@@ -449,22 +467,29 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   leaderboardRowActive: {
     backgroundColor: palette.accentSoft,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderTopWidth: 0,
     padding: spacing.sm
   },
   rankBadge: {
     width: 34,
     height: 34,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: palette.ink
+    backgroundColor: palette.ink,
+    ...iron({ backgroundColor: "transparent", width: 40, alignItems: "flex-start" as const })
   },
   rankText: {
     color: palette.surface,
-    fontWeight: "900"
+    fontWeight: "900",
+    ...iron({ color: palette.ink, ...ironFont.heavy, fontSize: 28, lineHeight: 30, fontVariant: ["tabular-nums" as const] })
   },
+  ironPicker: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: ironMetrics.radius },
+  ironPickerText: { flex: 1, color: palette.ink, ...ironType.body },
+  ironPickRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  ironPickDivided: { borderTopWidth: 1, borderTopColor: palette.border },
+  ironPickName: { flex: 1, color: palette.ink, ...ironType.body },
   leaderboardName: {
     flex: 1,
     gap: 2
@@ -489,8 +514,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   primaryButton: {
     minHeight: 46,
-    borderRadius: 8,
-    backgroundColor: palette.ink,
+    borderRadius: isIron ? ironMetrics.radius : 8,
+    backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
@@ -498,12 +523,12 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     paddingHorizontal: spacing.md
   },
   primaryButtonText: {
-    color: palette.surface,
+    color: palette.onAction,
     fontWeight: "900"
   },
   secondaryButton: {
     minHeight: 42,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -524,7 +549,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   inviteBox: {
     gap: spacing.md,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surfaceAlt,
@@ -548,7 +573,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   input: {
     minHeight: 46,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surface,
