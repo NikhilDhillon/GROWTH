@@ -9,6 +9,7 @@ import { Body, Label, SectionTitle } from "@/components/Text";
 import { categoryForExercise, guidedCategoryLabels } from "@/constants/guidedWorkout";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { GuidedExerciseCategory, GuidedWorkoutPreferences } from "@/types";
+import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
@@ -172,7 +173,7 @@ export function GuidedWorkoutSettingsScreen() {
         {message ? <Body style={styles.saved}>{message}</Body> : null}
         {error ? <Body style={styles.error}>{error}</Body> : null}
         <Pressable disabled={!dirty || saving} onPress={() => void save()} style={pressableFeedback([styles.saveButton, (!dirty || saving) && styles.disabledButton])}>
-          <Check size={18} color={palette.surface} />
+          <Check size={18} color={palette.onAction} />
           <Body style={styles.saveButtonText}>{saving ? "Saving" : "Save preferences"}</Body>
         </Pressable>
       </View>
@@ -205,7 +206,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8
+    borderRadius: isIron ? ironMetrics.radius : 8
   },
   preferenceGrid: {
     flexDirection: "row",
@@ -221,7 +222,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minHeight: 44,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     backgroundColor: palette.surface,
     paddingHorizontal: spacing.sm,
     color: palette.ink,
@@ -238,20 +239,20 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border
   },
   categoryTabActive: {
-    backgroundColor: palette.ink,
-    borderColor: palette.ink
+    backgroundColor: ironOr(palette.ink, palette.action),
+    borderColor: ironOr(palette.ink, palette.action)
   },
   categoryTabText: {
     color: palette.ink,
     fontWeight: "800"
   },
   categoryTabTextActive: {
-    color: palette.surface
+    color: ironOr(palette.background, palette.onAction)
   },
   categoryCount: {
     fontWeight: "900"
@@ -265,7 +266,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   addPanel: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     backgroundColor: palette.surfaceAlt,
     padding: spacing.sm,
     gap: spacing.sm
@@ -298,7 +299,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.xs,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     paddingHorizontal: spacing.sm,
     backgroundColor: palette.surfaceAlt
   },
@@ -317,7 +318,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     paddingHorizontal: spacing.sm
   },
   saveArea: {
@@ -329,14 +330,14 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
-    borderRadius: 8,
-    backgroundColor: palette.ink
+    borderRadius: isIron ? ironMetrics.radius : 8,
+    backgroundColor: palette.action
   },
   disabledButton: {
     opacity: 0.45
   },
   saveButtonText: {
-    color: palette.surface,
+    color: palette.onAction,
     fontWeight: "900"
   },
   saved: {

@@ -1,4 +1,5 @@
 import { GuidedExerciseCategory, GuidedWorkoutPreferences } from "@/types";
+import { defaultFlowMode } from "@/constants/defaultFlowMode";
 
 const defaultTopSetExercises = new Set([
   "Barbell Bench Press",
@@ -42,7 +43,7 @@ export function createDefaultGuidedWorkoutPreferences(): GuidedWorkoutPreference
     backoffPercentage: 80,
     inactivityDays: 14,
     exerciseCategories: {},
-    flowMode: false,
+    flowMode: defaultFlowMode,
     restSeconds: restLimits.default
   };
 }
@@ -74,7 +75,7 @@ export function normalizeGuidedWorkoutPreferences(value: unknown): GuidedWorkout
     backoffPercentage: percentage(input.backoffPercentage, defaults.backoffPercentage),
     inactivityDays: positiveInteger(input.inactivityDays, defaults.inactivityDays),
     exerciseCategories: categories,
-    flowMode: input.flowMode === true,
+    flowMode: typeof input.flowMode === "boolean" ? input.flowMode : defaults.flowMode,
     restSeconds: Number.isFinite(input.restSeconds) ? clampRestSeconds(Number(input.restSeconds)) : defaults.restSeconds,
     ...(input.loadSteps !== undefined ? { loadSteps: normalizeLoadSteps(input.loadSteps) } : {})
   };
