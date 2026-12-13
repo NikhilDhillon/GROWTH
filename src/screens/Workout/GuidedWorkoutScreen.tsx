@@ -15,7 +15,7 @@ import { SetComposerTarget, VisualSetComposer } from "@/components/VisualSetComp
 import { FlowSetLogger } from "@/components/FlowSetLogger";
 import { FocusShell } from "@/components/FocusShell";
 import { useOpenRoute } from "@/navigation/useOpenRoute";
-import { focusChrome } from "@/services/workouts/flowLayout";
+import { focusChrome, ironFocusChrome } from "@/services/workouts/flowLayout";
 import { HoldButton } from "@/components/HoldButton";
 import { PlanChip, PlanChips } from "@/components/PlanChips";
 import { emptyActiveExercise, splitMuscleToExerciseMuscle } from "@/constants/activeWorkout";
@@ -38,11 +38,13 @@ import { flowLoadGhost } from "@/services/workouts/loadGhost";
 import { flowLoadStep, loadStepChoices, loadStepKey } from "@/services/workouts/loadStep";
 import { latestSession, shortAgo, timeAgo } from "@/services/workouts/lastPerformance";
 import { clearRestAlert, primeRestAlerts, showRestAlert } from "@/services/workouts/restAlerts";
+import { releaseWorkoutActivity, showWorkoutActivity, type WorkoutActivityState } from "@/services/workouts/workoutActivity";
 import { learnedTemplateExercises, sameTemplateExercises, templateExerciseKeys } from "@/services/workouts/templateExercises";
 import { appendWorkoutSlot, moveWorkoutSlot, pairWorkoutSlots, removeWorkoutSlot, slotForChosenExercise, supersetNext, supersetSlots, unlinkWorkoutSlot, workoutSlotProgress } from "@/services/workouts/workoutSlots";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { ActiveWorkout, ActiveWorkoutExerciseDraft, CompletedGuidedWorkout, Exercise, LoggedSetDraft, MachineProfile, UnitSystem, WorkoutRest, WorkoutSession, WorkoutSet, WorkoutSlot } from "@/types";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironFont, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { formatBodyWeight, formatWeight, formatWeightInput, weightFromStorageUnit, weightToStorageUnit } from "@/utils/units";
@@ -377,6 +379,32 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     if (focus) clearRestAlert();
   }, [focus]);
 
+  // iPhone: the workout on the Lock Screen and Dynamic Island. Its Log button logs what the dial shows, like LOG SET.
+  const activityActions = useRef({ log: () => {}, skip: () => {} });
+  activityActions.current = { log: () => logFlowSet(), skip: endRest };
+  const activityTarget = flowRow !== null && dialValues && editing === null && !recordingLocked
+    ? isBodyweightLoadType(loadType) && dialValues.weight === 0 ? `${dialValues.reps} reps` : `${formatFlowLoad(dialValues.weight)} ${flowWeightCaption()} × ${dialValues.reps}`
+    : null;
+  const activityResting = restEndsAt !== null && restActive;
+  const activity: WorkoutActivityState | null = focus ? {
+    workoutName: workout.workoutLabel ?? "Workout",
+    startedAt: Date.parse(workout.startedAt),
+    exercise: selectedExercise?.name ?? (workout.completedExercises.length > 0 ? "Planned lifts done" : "Choose a lift"),
+    setLabel: !selectedExercise ? `${workout.completedExercises.length} ${workout.completedExercises.length === 1 ? "LIFT" : "LIFTS"} DONE` : flowRow !== null ? `SET ${flowRow + 1} OF ${current.sets.length}` : `${loggedSetCount} ${loggedSetCount === 1 ? "SET" : "SETS"} DONE`,
+    target: activityTarget,
+    next: nextSlotName ? `Next: ${nextSlotName}` : null,
+    restStartedAt: activityResting && rest ? Date.parse(rest.startedAt) : null,
+    restEndsAt: activityResting ? restEndsAt : null
+  } : null;
+  const activityKey = activity ? JSON.stringify(activity) : null;
+  useEffect(() => {
+    if (!activity) return;
+    showWorkoutActivity(activity, (action) => (action === "logSet" ? activityActions.current.log() : activityActions.current.skip()));
+  }, [activityKey]);
+  useEffect(() => () => {
+    if (focus) releaseWorkoutActivity();
+  }, [focus]);
+
   function persist(updater: (workout: ActiveWorkout) => ActiveWorkout) {
     if (closing.current || savingRef.current || useFitnessStore.getState().activeWorkoutFinalizing || useFitnessStore.getState().activeDraftConflict) return;
     const latest = useFitnessStore.getState().activeWorkout;
@@ -560,7 +588,9 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     if (!completedWorkout.completedExercises.length) {
       await finishActiveWorkout();
       setConfirmEnd(false);
-      navigation.navigate("Home");
+      // iPhone: a plain pop back to Home can leave this flow screen's last frame on top of the next workout.
+      if (isIron) openRoute("Home");
+      else navigation.navigate("Home");
       return;
     }
     const finishedAt = new Date().toISOString();
@@ -713,7 +743,9 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
         try { await deleteWorkoutLog(sessionId); } catch { kept += 1; }
       }
       if (kept) useFitnessStore.setState({ operationNotice: `Workout discarded. ${kept} saved ${kept === 1 ? "exercise" : "exercises"} could not be deleted; remove ${kept === 1 ? "it" : "them"} in History.` });
-      navigation.navigate("Home");
+      // iPhone: a plain pop back to Home can leave this flow screen's last frame on top of the next workout.
+      if (isIron) openRoute("Home");
+      else navigation.navigate("Home");
     } catch (caught) {
       closing.current = false;
       setError(errorMessage(caught));
@@ -845,8 +877,9 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
       body = <>
         <Pressable accessibilityRole="button" accessibilityLabel={`${exerciseName}${partners.length ? `, superset with ${partners.join(" and ")}` : ""}. Change exercise`}
           disabled={recordingLocked} onPress={() => setExerciseSheet(true)} style={pressableFeedback([styles.focusTitle, partners.length > 0 && styles.focusTitleGrouped])}>
+          {isIron ? <Label numberOfLines={1} style={styles.ironKicker}>{[selectedExercise.primary_muscle, ironEquipment(loadType, selectedExercise.name)].filter(Boolean).join(" · ")}</Label> : null}
           <View style={styles.focusTitleRow}>
-            <Body numberOfLines={2} style={styles.focusTitleText}>{exerciseName}</Body>
+            <Body numberOfLines={isIron ? 1 : 2} adjustsFontSizeToFit={isIron} minimumFontScale={0.55} style={styles.focusTitleText}>{exerciseName}</Body>
             <ChevronDown size={18} color={palette.muted} />
           </View>
           {partners.length ? <Body numberOfLines={1} style={styles.focusSuperset}>Superset with {partners.join(" and ")}</Body> : null}
@@ -888,6 +921,8 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
           onEditSet={(row) => { setFlowValues(null); setEditingRow({ exercise: exerciseKey, row }); }}
           onUnlog={unlogEditedSet}
           onCancelEdit={() => setEditingRow(null)}
+          nextLabel={partners.length ? null : nextSlotName}
+          toBeat={bestPerformance ? formatFlowLoad(Math.round(weightFromStorageUnit(bestPerformance.estimated1RM, unitSystem))) : null}
         /> : <View style={styles.focusCenter}>
           <Pressable accessibilityRole="button" onPress={() => addFlowSet()} style={pressableFeedback(styles.primaryButton)}>
             <Body style={styles.primaryText}>Add a set</Body>
@@ -898,16 +933,16 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     }
 
     return (
-      <FocusShell startedAt={activeWorkout.startedAt} now={clock} position={position} onClose={() => setFocusMenu(true)} stepKey={stepKey}>
+      <FocusShell startedAt={activeWorkout.startedAt} now={clock} position={position} onClose={() => setFocusMenu(true)} stepKey={stepKey}
+        onMinimise={() => openRoute("Home")} liftLabel={progress.length ? `Lift ${Math.min(currentPosition, progress.length)} of ${progress.length}` : null}>
         {body}
         <Modal visible={focusMenu} transparent animationType="none" statusBarTranslucent onRequestClose={() => setFocusMenu(false)} onDismiss={runAfterMenu}>
           <BottomSheet title="Workout" closeLabel="Keep going" onClose={() => setFocusMenu(false)}>
             <View style={styles.focusSheet}>
               <Body style={styles.focusMeta}>{menuStatus}</Body>
-              <Pressable accessibilityRole="button" disabled={recordingLocked} onPress={() => {
-                setFocusMenu(false);
+              <Pressable accessibilityRole="button" disabled={recordingLocked} onPress={() => closeMenuThen(() => {
                 void (anythingDone ? finishAll() : finishFromAction());
-              }} style={pressableFeedback(styles.primaryButton)}>
+              })} style={pressableFeedback(styles.primaryButton)}>
                 <Body style={styles.primaryText}>{anythingDone ? "Finish workout" : "Discard workout"}</Body>
               </Pressable>
               {selectedExercise && !pendingSave && loggedSetCount > 0 && flowRow !== null ? <Pressable accessibilityRole="button" disabled={recordingLocked}
@@ -924,7 +959,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
                 <Body style={styles.buttonText}>Edit sets in the full view</Body>
               </Pressable>
               {anythingDone ? <>
-                <HoldButton label="Hold to discard workout" disabled={recordingLocked} onConfirm={() => { setFocusMenu(false); void discardWorkout(); }} />
+                <HoldButton label="Hold to discard workout" disabled={recordingLocked} onConfirm={() => closeMenuThen(() => { void discardWorkout(); })} />
                 <Body style={styles.planMeta}>{savedCount
                   ? `Discarding deletes the ${savedCount === 1 ? "saved exercise" : `${savedCount} saved exercises`} too.`
                   : "Discarding drops the sets logged so far."}</Body>
@@ -1389,6 +1424,14 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
 
 }
 
+/** Iron's flow kicker: "Chest · Barbell". */
+function ironEquipment(loadType: ExerciseLoadType, name: string) {
+  if (loadType === "machine_stack") return "Machine";
+  if (loadType !== "external") return "Bodyweight";
+  const match = /barbell|dumbbell|cable|smith|kettlebell|ez[- ]bar|trap bar/i.exec(name);
+  return match ? match[0].replace(/^./, (letter) => letter.toUpperCase()) : null;
+}
+
 function formatFlowLoad(load: number) {
   return String(Math.round(load * 100) / 100);
 }
@@ -1475,79 +1518,82 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.md },
   titleCopy: { flex: 1, minWidth: 0 },
   flex: { flex: 1, gap: spacing.xs },
-  timer: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: palette.accentSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: 12 },
+  timer: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: palette.accentSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: isIron ? ironMetrics.radius : 12 },
   timerText: { color: palette.ink, fontWeight: "900", fontVariant: ["tabular-nums"] },
   summaryRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  guidance: { backgroundColor: palette.surfaceAlt, borderRadius: 10, padding: spacing.md, gap: spacing.xs },
+  guidance: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 10, padding: spacing.md, gap: spacing.xs },
   // Primary action is declared last for reading order, shown first visually.
   actions: { flexDirection: "column-reverse", gap: spacing.sm },
   footerActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: spacing.sm },
-  primaryButton: { minHeight: 46, borderRadius: 9, backgroundColor: palette.ink, alignItems: "center", justifyContent: "center", flexDirection: "row", paddingHorizontal: spacing.lg },
-  primaryText: { color: palette.surface, fontWeight: "900" },
-  secondaryButton: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.xs, paddingHorizontal: spacing.md, backgroundColor: palette.surfaceAlt},
-  endButton: { minHeight: 44, borderRadius: 12, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
+  primaryButton: { minHeight: 46, borderRadius: isIron ? ironMetrics.radius : 9, backgroundColor: palette.action, alignItems: "center", justifyContent: "center", flexDirection: "row", paddingHorizontal: spacing.lg, ...iron({ minHeight: ironMetrics.button, borderRadius: ironMetrics.radius }) },
+  primaryText: { color: palette.onAction, fontWeight: "900", ...iron({ ...ironType.button }) },
+  secondaryButton: { minHeight: 44, borderRadius: isIron ? ironMetrics.radius : 12, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.xs, paddingHorizontal: spacing.md, backgroundColor: palette.surfaceAlt, ...iron({ minHeight: 52, borderRadius: ironMetrics.radius, backgroundColor: "transparent" }) },
+  endButton: { minHeight: 44, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
   buttonText: { color: palette.ink, fontWeight: "800" },
   setRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, width: "100%", minWidth: 0 },
   setNumber: { width: 18, textAlign: "center", flexShrink: 0 },
-  input: { minHeight: 44, borderWidth: 1, borderColor: palette.border, borderRadius: 8, backgroundColor: palette.surface, paddingHorizontal: spacing.sm, color: palette.ink, fontSize: 16 },
+  input: { minHeight: 44, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 8, backgroundColor: palette.surface, paddingHorizontal: spacing.sm, color: palette.ink, fontSize: 16 },
   setInput: { flex: 1, flexBasis: 0, minWidth: 0 },
-  setKindButton: { minHeight: 42, flexShrink: 0, borderRadius: 8, borderWidth: 1, borderColor: palette.border, justifyContent: "center", paddingHorizontal: spacing.xs },
+  setKindButton: { minHeight: 42, flexShrink: 0, borderRadius: isIron ? ironMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, justifyContent: "center", paddingHorizontal: spacing.xs },
   setKindButtonActive: { backgroundColor: palette.accentSoft, borderColor: palette.accent },
   setKindText: { color: palette.ink, fontWeight: "800", fontSize: 11 },
   setKindTextActive: { color: palette.accent },
   notes: { minHeight: 72, textAlignVertical: "top", paddingTop: spacing.sm },
-  iconButton: { width: 42, height: 42, flexShrink: 0, borderRadius: 8, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
-  barCalculator: { backgroundColor: palette.surfaceAlt, borderRadius: 10, padding: spacing.md, gap: spacing.md },
+  iconButton: { width: 42, height: 42, flexShrink: 0, borderRadius: isIron ? ironMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
+  barCalculator: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 10, padding: spacing.md, gap: spacing.md },
   calculatorInputRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  resetButton: { minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, justifyContent: "center", paddingHorizontal: spacing.md },
+  resetButton: { minHeight: 44, borderRadius: isIron ? ironMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, justifyContent: "center", paddingHorizontal: spacing.md },
   barInput: { width: 68 },
   loadedBar: { height: 62, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   plateStack: { flexDirection: "row", alignItems: "center", height: 62 },
   plate: { borderRadius: 2, marginHorizontal: 1 },
   sleeve: { width: 14, height: 7, backgroundColor: palette.muted },
   shaft: { width: 98, height: 4, backgroundColor: palette.ink },
-  plateControl: { flexDirection: "row", alignItems: "center", gap: spacing.xs, borderWidth: 1, borderColor: palette.border, borderRadius: 8, padding: spacing.xs },
+  plateControl: { flexDirection: "row", alignItems: "center", gap: spacing.xs, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 8, padding: spacing.xs },
   swatch: { width: 8, height: 20, borderRadius: 2 },
   countButton: { width: 26, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: palette.surface, borderRadius: 6 },
   error: { color: palette.danger, fontWeight: "800" },
   sheetBody: { paddingHorizontal: spacing.sm, gap: spacing.md },
   disabledButton: { opacity: 0.45 },
   planChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  planChip: { minHeight: 36, maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
-  planChipCurrent: { backgroundColor: palette.ink, borderColor: palette.ink },
+  planChip: { minHeight: 36, maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, ...iron({ borderRadius: ironMetrics.chipRadius, backgroundColor: "transparent" }) },
+  planChipCurrent: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
   planChipDone: { backgroundColor: palette.surfaceAlt, borderColor: palette.surfaceAlt },
   planChipLabel: { flexShrink: 1, minHeight: 36, justifyContent: "center" },
   planChipRemove: { width: 20, height: 28, alignItems: "center", justifyContent: "center" },
   planChipText: { color: palette.ink, fontWeight: "700", fontSize: 13, flexShrink: 1 },
-  planChipCurrentText: { color: palette.surface },
+  planChipCurrentText: { color: ironOr(palette.background, palette.onAction) },
   planChipDoneText: { color: palette.muted, fontWeight: "700", fontSize: 13, flexShrink: 1 },
   planAdd: { paddingHorizontal: spacing.sm, borderStyle: "dashed" },
   planMeta: { color: palette.muted, fontSize: 13, lineHeight: 18 },
   focusCenter: { flex: 1, justifyContent: "center", gap: spacing.md },
   focusMeta: { color: palette.muted, fontSize: 15, lineHeight: 21 },
   focusScroll: { gap: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xl },
-  focusTitle: { alignItems: "center", marginTop: focusChrome.titleTop, marginBottom: focusChrome.titleBottom, alignSelf: "center", maxWidth: "100%" },
+  focusTitle: { alignItems: "center", marginTop: focusChrome.titleTop, marginBottom: focusChrome.titleBottom, alignSelf: "center", maxWidth: "100%",
+    ...iron({ alignItems: "flex-start", alignSelf: "stretch", marginTop: ironFocusChrome.titleTop, marginBottom: ironFocusChrome.titleBottom }) },
+  ironKicker: { lineHeight: ironFocusChrome.kicker },
   focusTitleGrouped: { marginBottom: spacing.md },
-  focusTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, maxWidth: "100%" },
+  focusTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, maxWidth: "100%", ...iron({ justifyContent: "flex-start" }) },
   focusSuperset: { color: palette.muted, fontSize: 13, fontWeight: "700", marginTop: 2 },
-  swapCard: { backgroundColor: palette.surfaceAlt, borderRadius: 12, padding: spacing.md, gap: spacing.sm },
+  swapCard: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 12, padding: spacing.md, gap: spacing.sm },
   swapText: { color: palette.ink, fontSize: 13, lineHeight: 18 },
-  segment: { flexDirection: "row", borderRadius: 10, borderWidth: 1, borderColor: palette.border, overflow: "hidden" },
+  segment: { flexDirection: "row", borderRadius: isIron ? ironMetrics.radius : 10, borderWidth: 1, borderColor: palette.border, overflow: "hidden" },
   segmentItem: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm },
-  segmentItemOn: { backgroundColor: palette.ink },
+  segmentItemOn: { backgroundColor: ironOr(palette.ink, palette.action) },
   segmentText: { color: palette.ink, fontSize: 13, fontWeight: "700" },
-  segmentTextOn: { color: palette.surface },
-  altList: { borderRadius: 12, backgroundColor: palette.surfaceAlt },
+  segmentTextOn: { color: ironOr(palette.background, palette.onAction) },
+  altList: { borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt },
   altRow: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, paddingHorizontal: spacing.md },
   altRowBorder: { borderTopWidth: 1, borderTopColor: palette.border },
   altName: { color: palette.ink, fontSize: 15, fontWeight: "700", flexShrink: 1 },
-  focusTitleText: { color: palette.ink, fontSize: 22, lineHeight: focusChrome.titleLine, fontWeight: "800", textAlign: "center", flexShrink: 1 },
+  focusTitleText: { color: palette.ink, fontSize: 22, lineHeight: focusChrome.titleLine, fontWeight: "800", textAlign: "center", flexShrink: 1,
+    ...iron({ ...ironType.title, lineHeight: ironFocusChrome.titleLine, textAlign: "left" as const }) },
   focusLink: { minHeight: 40, alignItems: "center", justifyContent: "center" },
   focusLinkText: { color: palette.muted, fontSize: 14, fontWeight: "700", textDecorationLine: "underline" },
   focusSheet: { gap: spacing.md },
   sheetScroll: { flexShrink: 1 },
   focusNote: { minHeight: 110, textAlignVertical: "top", paddingTop: spacing.sm },
-  planSearch: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: 12, backgroundColor: palette.surface },
+  planSearch: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surface },
   planSearchInput: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 16, color: palette.ink },
   planSearchClear: { minHeight: 32, minWidth: 32, alignItems: "center", justifyContent: "center" },
 }));
