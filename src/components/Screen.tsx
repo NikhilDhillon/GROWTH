@@ -3,6 +3,7 @@ import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironMetrics } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { keyboardScrollProps } from "@/utils/keyboard";
 
@@ -41,6 +42,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignSelf: "center",
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    gap: spacing.lg
+    gap: spacing.lg,
+    ...iron({ paddingHorizontal: ironMetrics.margin })
   }
 }));
