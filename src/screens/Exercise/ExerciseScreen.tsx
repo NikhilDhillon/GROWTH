@@ -6,6 +6,7 @@ import { Panel } from "@/components/Panel";
 import { Screen } from "@/components/Screen";
 import { Body, SectionTitle } from "@/components/Text";
 import { useFitnessStore } from "@/store/useFitnessStore";
+import { ironMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { muscles, spacing } from "@/utils/theme";
 
@@ -80,7 +81,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minHeight: 46,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     paddingHorizontal: spacing.md,
     flexDirection: "row",
     alignItems: "center",

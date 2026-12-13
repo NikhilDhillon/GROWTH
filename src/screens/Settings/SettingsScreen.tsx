@@ -13,6 +13,7 @@ import { ImportPreview, parseImportData } from "@/services/import/importService"
 import { verdictExplanation } from "@/services/strength/sessionVerdict";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { GuidedExerciseCategory, GuidedWorkoutPreferences } from "@/types";
+import { iron, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback } from "@/utils/touch";
@@ -298,7 +299,7 @@ export function SettingsScreen() {
             </Pressable>
           ) : null}
           <Pressable disabled={!preview || isImporting} onPress={() => void handleImport()} style={pressableFeedback([styles.importButton, (!preview || isImporting) && styles.importButtonDisabled])}>
-            <Check size={18} color={palette.surface} />
+            <Check size={18} color={palette.onAction} />
             <Body style={styles.importButtonText}>{isImporting ? "Importing" : "Import"}</Body>
           </Pressable>
         </View>
@@ -385,13 +386,15 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   accountName: {
     color: palette.ink,
     fontSize: 16,
-    fontWeight: "700"
+    fontWeight: "700",
+    ...iron({ ...ironType.rowValue })
   },
   logoutButton: {
-    alignSelf: "flex-start",
+    ...iron({ minHeight: 52, borderColor: palette.danger }),
+    alignSelf: isIron ? "stretch" : "flex-start",
     minHeight: 40,
     paddingHorizontal: spacing.md,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -402,13 +405,14 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   logoutText: {
     color: palette.danger,
-    fontWeight: "700"
+    fontWeight: "700",
+    ...iron({ ...ironType.button, fontSize: 17, lineHeight: 20 })
   },
   importInput: {
     minHeight: 132,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     backgroundColor: palette.surfaceAlt,
     color: palette.ink,
     padding: spacing.md,
@@ -428,7 +432,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   secondaryButton: {
     minHeight: 44,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -445,8 +449,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   importButton: {
     minHeight: 44,
-    borderRadius: 8,
-    backgroundColor: palette.ink,
+    borderRadius: isIron ? ironMetrics.radius : 8,
+    backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
@@ -458,8 +462,9 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     opacity: 0.45
   },
   importButtonText: {
-    color: palette.surface,
-    fontWeight: "900"
+    color: palette.onAction,
+    fontWeight: "900",
+    ...iron({ ...ironType.button, fontSize: 17, lineHeight: 20 })
   },
   importNotice: {
     color: palette.muted,
@@ -480,7 +485,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     paddingHorizontal: spacing.sm
@@ -502,21 +507,22 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   unitButton: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 8,
+    borderRadius: isIron ? ironMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
     justifyContent: "center"
   },
   unitButtonActive: {
-    backgroundColor: palette.ink,
-    borderColor: palette.ink
+    backgroundColor: ironOr(palette.ink, palette.action),
+    borderColor: ironOr(palette.ink, palette.action)
   },
   unitText: {
     color: palette.ink,
-    fontWeight: "900"
+    fontWeight: "900",
+    ...iron({ ...ironType.label, fontSize: 16, lineHeight: 20 })
   },
   unitTextActive: {
-    color: palette.surface
+    color: ironOr(palette.background, palette.onAction)
   }
 }));

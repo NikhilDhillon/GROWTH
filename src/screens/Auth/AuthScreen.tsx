@@ -8,6 +8,7 @@ import { Screen } from "@/components/Screen";
 import { Body, Label, SectionTitle, Title } from "@/components/Text";
 import { demoAccountAvailable, loadDemoAccount } from "@/dev/demoAccount";
 import { useFitnessStore } from "@/store/useFitnessStore";
+import { iron, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 
@@ -160,7 +161,7 @@ export function AuthScreen({ forcePasswordUpdate = false, onPasswordUpdated }: {
           {authNotice ? <Body style={styles.noticeText}>{authNotice}</Body> : null}
 
           <Pressable disabled={isSubmitting} style={styles.primaryButton} onPress={handleSubmit}>
-            {isResetting || isUpdating ? <KeyRound size={19} color={palette.surface} /> : isRegistering ? <UserPlus size={19} color={palette.surface} /> : <LogIn size={19} color={palette.surface} />}
+            {isResetting || isUpdating ? <KeyRound size={19} color={palette.onAction} /> : isRegistering ? <UserPlus size={19} color={palette.onAction} /> : <LogIn size={19} color={palette.onAction} />}
             <Body style={styles.primaryButtonText}>{isSubmitting ? "Please wait…" : isUpdating ? "Update password" : isResetting ? "Send reset email" : isRegistering ? "Create account" : "Login"}</Body>
           </Pressable>
 
@@ -189,7 +190,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     padding: spacing.lg,
-    borderRadius: 18,
+    borderRadius: isIron ? ironMetrics.radius : 18,
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: palette.border
@@ -219,25 +220,29 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexDirection: "row",
     padding: 3,
     gap: 3,
-    borderRadius: 12,
-    backgroundColor: palette.surfaceAlt
+    borderRadius: isIron ? ironMetrics.radius : 12,
+    backgroundColor: palette.surfaceAlt,
+    ...iron({ backgroundColor: "transparent", padding: 0, gap: spacing.lg, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: palette.border })
   },
   modeButton: {
     flex: 1,
     minHeight: 40,
-    borderRadius: 9,
+    borderRadius: isIron ? ironMetrics.radius : 9,
     alignItems: "center",
-    justifyContent: "center"
+    justifyContent: "center",
+    ...iron({ flex: 0, minHeight: 44, borderRadius: 0, borderBottomWidth: 3, borderBottomColor: "transparent", marginBottom: -1 })
   },
   modeButtonActive: {
-    backgroundColor: palette.ink
+    backgroundColor: palette.action,
+    ...iron({ backgroundColor: "transparent", borderBottomColor: palette.accent })
   },
   modeText: {
     color: palette.muted,
-    fontWeight: "700"
+    fontWeight: "700",
+    ...iron({ ...ironType.label, fontSize: 16, lineHeight: 20 })
   },
   modeTextActive: {
-    color: palette.surface
+    color: ironOr(palette.ink, palette.onAction)
   },
   field: {
     gap: 6
@@ -257,7 +262,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minHeight: 48,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     paddingHorizontal: spacing.md,
     color: palette.ink,
     backgroundColor: palette.surface,
@@ -274,15 +279,15 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   primaryButton: {
     minHeight: 50,
-    borderRadius: 12,
-    backgroundColor: palette.ink,
+    borderRadius: isIron ? ironMetrics.radius : 12,
+    backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: spacing.sm
   },
   primaryButtonText: {
-    color: palette.surface,
+    color: palette.onAction,
     fontWeight: "800",
     fontSize: 16
   },
