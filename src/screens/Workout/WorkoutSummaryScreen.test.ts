@@ -14,6 +14,9 @@ vi.mock("react-native", () => ({ useColorScheme: () => "light",
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate() {} }), useRoute: () => ({ params: state.params }) }));
 vi.mock("lucide-react-native", () => ({ ArrowRight: "ArrowRight", CheckCircle2: "CheckCircle2", Dumbbell: "Dumbbell", Flame: "Flame", ListChecks: "ListChecks", Sparkles: "Sparkles" }));
 vi.mock("@/components/Panel", () => ({ Panel: "Panel" }));
+vi.mock("@/components/Button", () => ({ Button: "Button" }));
+vi.mock("@/components/ironMotion", () => ({ useCountUp: (_from: number, to: number) => to }));
+vi.mock("@/utils/haptics", () => ({ newBestHaptic() {}, successHaptic() {} }));
 vi.mock("@/components/Screen", () => ({ Screen: "Screen" }));
 vi.mock("@/components/DetailsDisclosure", () => ({ DetailsDisclosure: ({ children }: any) => React.createElement("View", null, children) }));
 vi.mock("@/components/Text", () => ({ Body: "Body", Label: "Label", SectionTitle: "SectionTitle", Title: "Title" }));

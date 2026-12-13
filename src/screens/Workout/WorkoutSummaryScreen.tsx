@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { ArrowRight, CheckCircle2, Dumbbell, Flame, ListChecks, Sparkles } from "lucide-react-native";
 
@@ -19,6 +19,10 @@ import { useFitnessStore } from "@/store/useFitnessStore";
 import { Exercise, ExerciseScorePoint, UnitSystem } from "@/types";
 import { groupSetsForDisplay } from "@/utils/sessionDisplay";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { Button } from "@/components/Button";
+import { useCountUp } from "@/components/ironMotion";
+import { newBestHaptic, successHaptic } from "@/utils/haptics";
+import { ironFont, ironMetrics, ironNumberScaleCap, ironType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 import { formatWeight, weightFromStorageUnit } from "@/utils/units";
@@ -69,6 +73,21 @@ export function WorkoutSummaryScreen() {
     return workout?.plannedMuscles.includes(muscle) ? [] : [muscle];
   }))];
   const celebrated = personalBests > 0;
+  // Iron's record number: the session's biggest new best, counted up from the previous best.
+  const record = summaries.filter((summary) => summary.scored?.newBest).map((summary) => {
+    const current = summary.scored!.current;
+    const previous = exercisePoints.filter((point) => point.exerciseId === current.exerciseId && point.sessionId !== current.sessionId
+      && (point.date < current.date || (point.date === current.date && point.sessionId < current.sessionId)))
+      .reduce((best, point) => Math.max(best, point.estimated1RM), 0);
+    return { name: summary.catalogExercise?.name ?? "Lift", e1RM: current.estimated1RM, previous, gain: previous ? current.estimated1RM - previous : 0 };
+  }).sort((a, b) => b.gain - a.gain || b.e1RM - a.e1RM)[0] ?? null;
+  const recordShown = useCountUp(record ? weightFromStorageUnit(record.previous || record.e1RM, unitSystem) : 0, record ? weightFromStorageUnit(record.e1RM, unitSystem) : 0, isIron && Boolean(record));
+  const justFinished = Boolean(workout?.finishedAt && Date.now() - Date.parse(workout.finishedAt) < 120000);
+  useEffect(() => {
+    if (!isIron || !justFinished) return;
+    successHaptic();
+    if (celebrated) setTimeout(newBestHaptic, 400);
+  }, [celebrated, justFinished]);
 
   useEffect(() => {
     Animated.spring(intro, { toValue: 1, damping: 13, stiffness: 110, useNativeDriver: true }).start();
@@ -82,6 +101,59 @@ export function WorkoutSummaryScreen() {
     <Pressable accessibilityRole="button" onPress={() => void hydrate()} style={pressableFeedback(styles.secondaryButton)}><Body style={{ color: palette.ink, fontWeight: "700" }}>Retry loading recorded work</Body></Pressable>
     <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Logs")} style={pressableFeedback(styles.secondaryButton)}><Body style={{ color: palette.ink, fontWeight: "700" }}>View logs</Body></Pressable>
   </Panel></Screen>;
+
+  if (isIron) {
+    const points = summaries.reduce((sum, summary) => sum + (summary.scored?.current.performancePoints ?? 0), 0);
+    const volume = formatVolume(Math.round(weightFromStorageUnit(volumeLb, unitSystem)));
+    const unit = unitSystem.toUpperCase();
+    const share = () => void Share.share({ message: [`GROWTH · ${workout.label ?? "Workout"} · ${formatDuration(workout.startedAt, workout.finishedAt)}`,
+      record ? `New best: ${record.name} e1RM ${formatWeight(record.e1RM, unitSystem)}` : null,
+      `${workingSets} sets · ${volume} ${unitSystem}`,
+      ...summaries.map(({ entry, catalogExercise }) => `${catalogExercise?.name ?? "Exercise"}: ${formatSets(entry, unitSystem, catalogExercise)}`)].filter(Boolean).join("\n") }).catch(() => undefined);
+    return (
+      <Screen>
+        <View style={styles.ironHead}>
+          <Label>{`${workout.status === "active" ? "Workout in progress" : "Session complete"} · ${formatDuration(workout.startedAt, workout.finishedAt)}`}</Label>
+          {record ? <View style={styles.ironRecordRow} accessible accessibilityLabel={`New best. ${record.name} estimated one rep max ${formatWeight(record.e1RM, unitSystem)}${record.gain >= 0.5 ? `, up ${formatWeight(record.gain, unitSystem)}` : ""}`}>
+            <Text maxFontSizeMultiplier={ironNumberScaleCap} style={styles.ironRecord}>{Math.round(recordShown)}</Text>
+            <View style={styles.ironRecordCopy}>
+              <Label numberOfLines={2} style={styles.ironInk}>{`${record.name} e1RM`}</Label>
+              <Label style={styles.ironAccent}>{record.gain >= 0.5 ? `New best +${Math.round(weightFromStorageUnit(record.gain, unitSystem))} ${unitSystem}` : "New best"}</Label>
+            </View>
+          </View> : <View style={styles.ironRecordRow} accessible accessibilityLabel={`Total volume ${volume} ${unitSystem}`}>
+            <Text maxFontSizeMultiplier={ironNumberScaleCap} adjustsFontSizeToFit numberOfLines={1} style={styles.ironRecord}>{volume}</Text>
+            <View style={styles.ironRecordCopy}><Label style={styles.ironInk}>{`Volume ${unit}`}</Label></View>
+          </View>}
+        </View>
+        <View style={styles.ironStats}>
+          {[["Sets", String(workingSets)], [`Volume ${unit}`, volume], ["Points", points ? points.toFixed(0) : "—"]].map(([label, value]) => (
+            <View key={label} style={styles.ironStat}><Label>{label}</Label><Text maxFontSizeMultiplier={ironNumberScaleCap} style={styles.ironStatValue}>{value}</Text></View>
+          ))}
+        </View>
+        {resolved.resolution !== "complete" ? <Body accessibilityRole="alert">Some archived exercises have no verified recording link or contain unresolved observations. Their original values are preserved for review; only verified observations contribute to these totals.</Body> : null}
+        {dataError ? <Body accessibilityRole="alert">Recorded data could not refresh. This summary uses the last loaded observations until loading succeeds.</Body> : null}
+        {dataError ? <Button label="Retry loading recorded work" fullWidth onPress={() => void hydrate()} /> : null}
+        {warmups ? <Body>{warmups} warm-up {warmups === 1 ? "set" : "sets"} recorded and excluded from progression.</Body> : null}
+        <View>
+          {summaries.map(({ entry, catalogExercise, guidance, scored }) => (
+            <View key={entry.id} style={styles.ironExercise}>
+              <View style={styles.ironExerciseHead}>
+                <Body numberOfLines={2} style={styles.ironExerciseName}>{catalogExercise?.name ?? `Exercise ${entry.exerciseId ?? "unknown"}`}</Body>
+                {scored ? <VerdictBadge kind={scored.verdict.kind} /> : null}
+              </View>
+              <Body style={styles.ironDetailText}>{formatSets(entry, unitSystem, catalogExercise)}</Body>
+              {scored ? <Body style={styles.ironDetailText}>{`e1RM ${formatWeight(scored.current.estimated1RM, unitSystem)} · ${verdictMessage(scored.verdict)}`}</Body> : null}
+              {guidance?.messages.map((message) => <Body key={message} style={styles.ironDetailText}>{message}</Body>)}
+            </View>
+          ))}
+        </View>
+        <View style={styles.ironActions}>
+          <Button label="Share" size="lg" style={styles.ironAction} onPress={share} />
+          <Button label="Done" variant="primary" size="lg" style={styles.ironAction} onPress={() => navigation.navigate("Home")} />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -147,7 +219,7 @@ export function WorkoutSummaryScreen() {
         </Pressable>
         <Pressable onPress={() => navigation.navigate("Home")} style={pressableFeedback(styles.primaryButton)}>
           <Body style={styles.primaryText}>Done</Body>
-          <ArrowRight size={18} color={palette.surface} />
+          <ArrowRight size={18} color={palette.onAction} />
         </Pressable>
       </View>
     </Screen>
@@ -174,6 +246,17 @@ function CelebrationPieces({ values }: { values: Animated.Value[] }) {
       ))}
     </View>
   );
+}
+
+/** Iron's outlined verdict tags; a new best is filled orange. */
+function VerdictBadge({ kind }: { kind: SessionVerdict["kind"] }) {
+  const { palette, styles } = useStyles();
+  if (kind === "first") return null;
+  const label = kind === "new_best" ? "New best" : kind === "improved" ? "Improved" : kind === "steady" ? "Steady" : "Under";
+  const color = kind === "new_best" ? palette.onAction : kind === "improved" ? palette.success : kind === "under" ? palette.danger : palette.muted;
+  return <View style={[styles.badge, kind === "new_best" ? { backgroundColor: palette.action, borderColor: palette.action } : { borderColor: color }]}>
+    <Text style={[styles.badgeText, { color }]}>{label}</Text>
+  </View>;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
@@ -244,7 +327,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     padding: spacing.xl,
     overflow: "hidden"
   },
@@ -289,7 +372,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.xs,
     backgroundColor: palette.surfaceAlt,
     padding: spacing.md,
-    borderRadius: 8
+    borderRadius: isIron ? ironMetrics.radius : 8
   },
   exerciseHeader: {
     flexDirection: "row",
@@ -330,7 +413,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.sm,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 12,
+    borderRadius: isIron ? ironMetrics.radius : 12,
     backgroundColor: palette.surfaceAlt
   },
   secondaryText: {
@@ -345,11 +428,28 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: spacing.sm,
-    backgroundColor: palette.ink,
-    borderRadius: 8
+    backgroundColor: palette.action,
+    borderRadius: isIron ? ironMetrics.radius : 8
   },
   primaryText: {
-    color: palette.surface,
+    color: palette.onAction,
     fontWeight: "900"
-  }
+  },
+  ironHead: { gap: spacing.sm, paddingTop: spacing.sm },
+  ironRecordRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.md },
+  ironRecord: { color: palette.ink, ...ironType.record, flexShrink: 1 },
+  ironRecordCopy: { flex: 1, minWidth: 0, gap: 2, paddingBottom: spacing.md },
+  ironInk: { color: palette.ink },
+  ironAccent: { color: palette.accent },
+  ironStats: { flexDirection: "row", borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.border },
+  ironStat: { flex: 1, gap: 2, paddingVertical: spacing.md },
+  ironStatValue: { color: palette.ink, ...ironFont.bold, fontSize: 28, lineHeight: 32, fontVariant: ["tabular-nums"] },
+  ironExercise: { gap: 4, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border },
+  ironExerciseHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
+  ironExerciseName: { flex: 1, color: palette.ink, ...ironType.body },
+  ironDetailText: { color: palette.muted, ...ironType.detail },
+  badge: { borderWidth: 1, borderRadius: 3, paddingHorizontal: 6, paddingVertical: 2 },
+  badgeText: { ...ironFont.heavy, fontSize: 12, lineHeight: 14, letterSpacing: 1.2, textTransform: "uppercase" },
+  ironActions: { flexDirection: "row", gap: spacing.sm },
+  ironAction: { flex: 1 }
 }));
