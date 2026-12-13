@@ -8,6 +8,9 @@ export const lightPalette = {
   border: "#e5e5e5",
   accent: "#171717",
   accentSoft: "#ececec",
+  /** Primary action fills and the text on them; equal to ink and surface here. */
+  action: "#0d0d0d",
+  onAction: "#ffffff",
   warning: "#925500",
   danger: "#c03936",
   success: "#177245",
@@ -30,6 +33,8 @@ export const darkPalette: ThemePalette = {
   border: "#474747",
   accent: "#ececec",
   accentSoft: "#383838",
+  action: "#ececec",
+  onAction: "#2f2f2f",
   warning: "#f6c66e",
   danger: "#ff8a84",
   success: "#7bcf9a",
