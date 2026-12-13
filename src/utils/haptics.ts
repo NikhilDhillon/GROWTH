@@ -1,6 +1,8 @@
 import { Platform } from "react-native";
 import * as Haptics from "expo-haptics";
 
+import { isIron } from "@/utils/ironTheme";
+
 /**
  * Light physical feedback for the flow mode dial. Native apps use the system
  * haptic engine. Browsers vibrate where they can (Android); iPhone Safari has no
@@ -48,26 +50,26 @@ function webHaptic(milliseconds: number) {
   }
 }
 
-/** Phones only (Iron): a heavy thud for LOG SET. */
+/** Iron only: a heavy thud for LOG SET. */
 export function heavyHaptic() {
-  if (Platform.OS === "web") return;
+  if (!isIron) return;
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
 }
 
-/** Phones only (Iron): the workout is finished. */
+/** Iron only: the workout is finished. */
 export function successHaptic() {
-  if (Platform.OS === "web") return;
+  if (!isIron) return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 }
 
-/** Phones only (Iron): ten seconds of rest left. */
+/** Iron only: ten seconds of rest left. */
 export function warningHaptic() {
-  if (Platform.OS === "web") return;
+  if (!isIron) return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
 }
 
-/** Phones only (Iron): three light pulses for a new best. */
+/** Iron only: three light pulses for a new best. */
 export function newBestHaptic() {
-  if (Platform.OS === "web") return;
+  if (!isIron) return;
   for (const delay of [0, 120, 240]) setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined), delay);
 }

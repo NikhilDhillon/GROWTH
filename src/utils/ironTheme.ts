@@ -17,7 +17,34 @@ function detectPhone() {
   }
 }
 
-export const isIron = detectPhone();
+/** The phone apps' two looks: Iron, or Classic (the look the website keeps). */
+export type AppLook = "iron" | "classic";
+const appLookKey = "growth.app-look";
+
+function storedAppLook(): AppLook | null {
+  try {
+    const value = globalThis.localStorage?.getItem(appLookKey);
+    return value === "iron" || value === "classic" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** iOS or Android, whichever look is chosen. */
+export const isPhone = detectPhone();
+
+/**
+ * Read once at launch: styles are built when their modules load, so a new choice
+ * applies after the app reloads. Phones default to Iron; the website is always Classic.
+ */
+export const appLook: AppLook = isPhone ? storedAppLook() ?? "iron" : "classic";
+
+export const isIron = appLook === "iron";
+
+/** Saves the phone's look for the next launch. */
+export function saveAppLook(look: AppLook) {
+  globalThis.localStorage.setItem(appLookKey, look);
+}
 
 /** A phone-only style fragment: empty on web, so spreading it changes nothing there. */
 export function iron<T extends object>(style: T): Partial<T> {

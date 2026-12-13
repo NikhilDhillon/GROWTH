@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Check, ChevronRight, FileUp, LogOut } from "lucide-react-native";
 
@@ -13,7 +13,7 @@ import { ImportPreview, parseImportData } from "@/services/import/importService"
 import { verdictExplanation } from "@/services/strength/sessionVerdict";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { GuidedExerciseCategory, GuidedWorkoutPreferences } from "@/types";
-import { iron, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
+import { AppLook, appLook, iron, ironMetrics, ironOr, ironType, isIron, isPhone, saveAppLook } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback } from "@/utils/touch";
@@ -61,6 +61,18 @@ const restChoices = [90, 120, 150, 180, 240, 300];
 
 function formatRestChoice(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** Styles are built when the app loads, so a new look applies after GROWTH restarts. */
+function confirmLookChange(look: AppLook, label: string) {
+  Alert.alert(`Switch to ${label}?`, "GROWTH restarts to apply the new look. Your data and any workout in progress stay as they are.", [
+    { text: "Cancel", style: "cancel" },
+    { text: "Restart", onPress: () => {
+      saveAppLook(look);
+      void import("expo").then(({ reloadAppAsync }) => reloadAppAsync("Switching look"))
+        .catch(() => Alert.alert("Close and reopen GROWTH", `${label} applies the next time GROWTH opens.`));
+    } }
+  ]);
 }
 
 export function SettingsScreen() {
@@ -217,6 +229,23 @@ export function SettingsScreen() {
           <Body>Warm-up sets never count toward progression or best sessions.</Body>
         </DetailsDisclosure>
       </Panel>
+
+      {isPhone ? <Panel>
+        <SectionTitle>Look</SectionTitle>
+        <Body style={styles.importNotice}>
+          {isIron ? "Iron: dark, condensed type, one orange accent, and flow as the default way to log."
+            : "Classic: the original GROWTH look, the same as the website."}
+        </Body>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Look" style={styles.unitRow}>
+          {([["iron", "Iron"], ["classic", "Classic"]] as const).map(([look, label]) => (
+            <Pressable key={look} accessibilityRole="radio" accessibilityState={{ checked: appLook === look }}
+              onPress={() => { if (appLook !== look) confirmLookChange(look, label); }}
+              style={[styles.unitButton, appLook === look && styles.unitButtonActive]}>
+              <Body style={[styles.unitText, appLook === look && styles.unitTextActive]}>{label}</Body>
+            </Pressable>
+          ))}
+        </View>
+      </Panel> : null}
 
       <Panel>
         <SectionTitle>Workout logging</SectionTitle>
