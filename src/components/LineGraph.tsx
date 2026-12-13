@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } 
 import { Body } from "@/components/Text";
 import { isCalendarDate } from "@/domain/calendar";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 
@@ -120,7 +121,8 @@ export function LineGraph({
   const delta = coordinates.length > 1 ? displayed.point.value - first.point.value : null;
   const percent = delta !== null && first.point.value !== 0 ? delta / Math.abs(first.point.value) * 100 : null;
   const overallDelta = coordinates.length > 1 ? latest.point.value - first.point.value : 0;
-  const lineColor = tone === "neutral" ? palette.blue : overallDelta < 0 ? palette.danger : palette.success;
+  // Iron draws every strength line in the accent; a fall still reads from the red delta above it.
+  const lineColor = tone === "neutral" ? palette.blue : isIron ? palette.accent : overallDelta < 0 ? palette.danger : palette.success;
   const deltaColor = tone === "neutral" || delta === null || delta === 0 ? palette.muted : delta > 0 ? palette.success : palette.danger;
   const best = coordinates.reduce((top, item) => item.point.value > top.point.value ? item : top, first);
   const showBest = tone === "trend" && coordinates.length >= 3 && best !== latest && best.point.value > first.point.value;
@@ -184,7 +186,7 @@ export function LineGraph({
         <Svg width={width} height={height}>
           <Defs>
             <LinearGradient id={gradientId} x1="0" y1={padding.top} x2="0" y2={plotBottom} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={lineColor} stopOpacity={0.24} />
+              <Stop offset="0" stopColor={lineColor} stopOpacity={isIron ? 0.12 : 0.24} />
               <Stop offset="1" stopColor={lineColor} stopOpacity={0} />
             </LinearGradient>
           </Defs>
@@ -201,7 +203,7 @@ export function LineGraph({
           {trendLine ? <Line x1={trendLine.x1} y1={trendLine.y1} x2={trendLine.x2} y2={trendLine.y2} stroke={palette.muted} strokeWidth={1.5} strokeDasharray="6 5" strokeLinecap="round" /> : null}
           {coordinates.length > 1 ? <Path d={linePath} fill="none" stroke={lineColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" /> : null}
           {showDots ? coordinates.map((item, index) => item === latest || item === focused ? null : (
-            <Circle key={`dot-${index}`} cx={item.x} cy={item.y} r={2.5} fill={palette.surface} stroke={lineColor} strokeWidth={1.5} />
+            <Circle key={`dot-${index}`} cx={item.x} cy={item.y} r={isIron ? 2 : 2.5} fill={isIron ? lineColor : palette.surface} stroke={isIron ? palette.background : lineColor} strokeWidth={isIron ? 1 : 1.5} />
           )) : null}
           {showBest && best !== focused ? <>
             <Circle cx={best.x} cy={best.y} r={3.5} fill={lineColor} />
@@ -404,7 +406,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     lineHeight: 36,
     fontWeight: "800",
     letterSpacing: -0.6,
-    fontVariant: ["tabular-nums"]
+    fontVariant: ["tabular-nums"],
+    ...iron({ ...ironType.number, letterSpacing: 0 })
   },
   deltaRow: {
     flexDirection: "row",
@@ -450,7 +453,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: palette.surfaceAlt
+    backgroundColor: palette.surfaceAlt,
+    ...iron({ borderRadius: ironMetrics.radius })
   },
   textButtonLabel: {
     color: palette.ink,
@@ -461,7 +465,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: 4,
     padding: spacing.md,
     borderRadius: 12,
-    backgroundColor: palette.surfaceAlt
+    backgroundColor: palette.surfaceAlt,
+    ...iron({ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: ironMetrics.radius })
   },
   detailsHeader: {
     flexDirection: "row",
@@ -479,7 +484,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     color: palette.ink,
     fontSize: 17,
     fontWeight: "800",
-    fontVariant: ["tabular-nums"]
+    fontVariant: ["tabular-nums"],
+    ...iron({ ...ironType.rowValue, fontSize: 24, lineHeight: 28 })
   },
   detailLine: {
     color: palette.muted,
@@ -495,7 +501,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     justifyContent: "center",
     borderRadius: 12,
     backgroundColor: palette.surfaceAlt,
-    padding: spacing.lg
+    padding: spacing.lg,
+    ...iron({ borderRadius: ironMetrics.radius, backgroundColor: "transparent", borderWidth: 1, borderColor: palette.border })
   },
   emptyText: {
     textAlign: "center"

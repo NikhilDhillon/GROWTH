@@ -26,6 +26,8 @@ vi.mock("react-native", () => ({ useColorScheme: () => "light", Platform: { OS: 
 vi.mock("react-native-svg", () => ({ default: "Svg", Circle: "Circle", Defs: "Defs", Line: "Line", LinearGradient: "LinearGradient", Path: "Path", Stop: "Stop", Text: "SvgText" }));
 vi.mock("@/components/Text", () => ({ Body: "Body" }));
 vi.mock("@/utils/touch", () => ({ pressableFeedback: (styles: unknown) => styles }));
+// These cases cover the phone gestures against the shared palette; Iron's own look is checked in ironTheme.test.ts.
+vi.mock("@/utils/ironTheme", async (original) => ({ ...await original<typeof import("@/utils/ironTheme")>(), isIron: false, iron: () => ({}) }));
 
 import { lightPalette } from "@/utils/theme";
 import { buildSmoothPath, LineGraph } from "./LineGraph";
