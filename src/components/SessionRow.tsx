@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import { Body, Label } from "@/components/Text";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironFont, ironOr, ironType } from "@/utils/ironTheme";
 import { DisplaySet, groupSetsForDisplay, SessionProgress } from "@/utils/sessionDisplay";
 import { spacing } from "@/utils/theme";
 
@@ -100,20 +101,23 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     color: palette.ink,
     fontWeight: "700",
     fontSize: 15,
-    flexShrink: 1
+    flexShrink: 1,
+    ...iron({ ...ironType.body })
   },
   prBadge: {
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 6,
-    backgroundColor: palette.success
+    ...iron({ borderRadius: 3 }),
+    backgroundColor: ironOr(palette.action, palette.success)
   },
   prText: {
-    color: palette.surface,
+    color: palette.onAction,
     fontSize: 10,
     lineHeight: 14,
     fontWeight: "900",
-    letterSpacing: 0.6
+    letterSpacing: 0.6,
+    ...iron({ ...ironFont.heavy, fontSize: 11, letterSpacing: 1.2 })
   },
   setLine: {
     color: palette.ink,
@@ -168,7 +172,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     color: palette.ink,
     fontSize: 15,
     fontWeight: "800",
-    fontVariant: ["tabular-nums"]
+    fontVariant: ["tabular-nums"],
+    ...iron({ ...ironType.rowValue })
   },
   metricLabel: {
     fontSize: 9,
