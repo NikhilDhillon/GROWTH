@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { Body } from "@/components/Text";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironType } from "@/utils/ironTheme";
+import type { ThemePalette } from "@/utils/theme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 
@@ -47,6 +49,12 @@ export function SegmentedControl<T extends string>({
   );
 }
 
+/** Iron draws segments as underline tabs: a hairline under the row, a 3pt accent bar under the active one. */
+const underlineRow = (palette: ThemePalette) => iron({ padding: 0, gap: spacing.lg, borderRadius: 0, borderWidth: 0, borderBottomWidth: 1, borderColor: palette.border, backgroundColor: "transparent", justifyContent: "flex-start" as const });
+const underlineItem = iron({ flex: 0, minHeight: 44, borderRadius: 0, paddingHorizontal: 0, borderBottomWidth: 3, borderBottomColor: "transparent", marginBottom: -1 });
+const underlineActive = (palette: ThemePalette) => iron({ backgroundColor: "transparent", borderBottomColor: palette.accent });
+const underlineText = iron({ ...ironType.label, fontSize: 16, lineHeight: 20 });
+
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   track: {
     flexDirection: "row",
@@ -55,7 +63,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderRadius: 12,
     backgroundColor: palette.surfaceAlt,
     borderWidth: 1,
-    borderColor: palette.border
+    borderColor: palette.border,
+    ...underlineRow(palette)
   },
   segment: {
     flex: 1,
@@ -64,23 +73,28 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.xs
+    paddingHorizontal: spacing.xs,
+    ...underlineItem
   },
   segmentActive: {
-    backgroundColor: palette.ink
+    backgroundColor: palette.action,
+    ...underlineActive(palette)
   },
   segmentText: {
     color: palette.muted,
     fontSize: 14,
-    fontWeight: "700"
+    fontWeight: "700",
+    ...underlineText
   },
   segmentTextActive: {
-    color: palette.surface
+    color: palette.onAction,
+    ...iron({ color: palette.ink })
   },
   pillRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    gap: spacing.xs
+    gap: spacing.xs,
+    ...underlineRow(palette)
   },
   pill: {
     flex: 1,
@@ -89,15 +103,18 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.xs
+    paddingHorizontal: spacing.xs,
+    ...underlineItem
   },
   pillActive: {
-    backgroundColor: palette.accentSoft
+    backgroundColor: palette.accentSoft,
+    ...underlineActive(palette)
   },
   pillText: {
     color: palette.muted,
     fontSize: 13,
-    fontWeight: "700"
+    fontWeight: "700",
+    ...underlineText
   },
   pillTextActive: {
     color: palette.ink
