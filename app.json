@@ -45,7 +45,10 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
-          "backgroundColor": "#0d0d0d"
+          "backgroundColor": "#0d0d0d",
+          "ios": {
+            "image": "./assets/splash-icon-phone.png"
+          }
         }
       ],
       [
