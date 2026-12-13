@@ -413,12 +413,12 @@ async function loadCloudData(client: SupabaseClient) {
 
   const [profileResult, exercisesResult, preferencesResult, sessionsResult, setsResult, bodyMeasurementResult, bodyWeightResult, configsResult, settingResult, bodyUnitResult, activeWorkoutResult, guidedWorkoutResult, completedWorkoutsResult, machineProfilesResult, bodyMigrationResult, templateExercisesResult] = await Promise.all([
     client.from("profiles").select("*").eq("id", user.id).maybeSingle<ProfileRow>(),
-    client.from("exercises").select("*").order("name"),
+    selectAll(() => client.from("exercises").select("*").order("name").order("id")),
     client.from("user_exercise_preferences").select("*").eq("user_id", user.id),
-    client.from("workout_sessions").select("*").eq("user_id", user.id).order("workout_date", { ascending: false }),
-    client.from("workout_sets").select("*").eq("user_id", user.id).order("created_at").order("set_number"),
-    client.from("body_measurement_logs").select("*").eq("user_id", user.id).order("logged_date", { ascending: false }).order("created_at", { ascending: false }),
-    client.from("body_weight_logs").select("*").eq("user_id", user.id).order("logged_date", { ascending: false }).order("created_at", { ascending: false }),
+    selectAll(() => client.from("workout_sessions").select("*").eq("user_id", user.id).order("workout_date", { ascending: false }).order("id")),
+    selectAll(() => client.from("workout_sets").select("*").eq("user_id", user.id).order("created_at").order("set_number").order("id")),
+    selectAll(() => client.from("body_measurement_logs").select("*").eq("user_id", user.id).order("logged_date", { ascending: false }).order("created_at", { ascending: false }).order("id")),
+    selectAll(() => client.from("body_weight_logs").select("*").eq("user_id", user.id).order("logged_date", { ascending: false }).order("created_at", { ascending: false }).order("id")),
     client.from("muscle_strength_config").select("*").order("muscle_group"),
     client.from("app_settings").select("value").eq("key", "unit_system").maybeSingle<{ value: UnitSystem }>(),
     client.from("app_settings").select("value").eq("key", "body_unit_preferences").maybeSingle<{ value: string }>(),
@@ -466,8 +466,8 @@ async function loadCloudData(client: SupabaseClient) {
   throwIfSupabaseError(migration.error);
   if (migration.data?.value !== "true") {
     const [existingRecords, existingReferences] = await Promise.all([
-      client.from("workout_records").select("value").eq("user_id", user.id),
-      client.from("workout_entry_references").select("*").eq("user_id", user.id)
+      selectAll(() => client.from("workout_records").select("id, value").eq("user_id", user.id).order("id")),
+      selectAll(() => client.from("workout_entry_references").select("*").eq("user_id", user.id).order("session_id"))
     ]);
     throwIfSupabaseError(existingRecords.error);
     throwIfSupabaseError(existingReferences.error);
@@ -486,8 +486,8 @@ async function loadCloudData(client: SupabaseClient) {
     throwIfSafetyRpcError(result.error, "Phase 3");
   }
   const [recordResult, referenceResult, recoveryResult, migratedActive] = await Promise.all([
-    client.from("workout_records").select("value").eq("user_id", user.id),
-    client.from("workout_entry_references").select("*").eq("user_id", user.id),
+    selectAll(() => client.from("workout_records").select("id, value").eq("user_id", user.id).order("id")),
+    selectAll(() => client.from("workout_entry_references").select("*").eq("user_id", user.id).order("session_id")),
     client.from("app_settings").select("value").eq("user_id", user.id).eq("key", "recovered_workout_drafts").maybeSingle<{ value: string }>(),
     client.from("app_settings").select("value").eq("user_id", user.id).eq("key", "active_workout").maybeSingle<{ value: string }>()
   ]);
@@ -1618,6 +1618,20 @@ function throwIfSupabaseError(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
 
+type PagedQuery<Row> = { range(from: number, to: number): PromiseLike<{ data: Row[] | null; error: { message: string; code?: string } | null }> };
+
+/** Reads every row. The API returns at most 1000 rows a request, which silently dropped a heavy lifter's newest sets.
+ * Pages need a unique order; reading stops at the first empty page, so a smaller server limit is also covered. */
+async function selectAll<Row>(query: () => PagedQuery<Row>, pageSize = 1000) {
+  const rows: Row[] = [];
+  for (;;) {
+    const result = await query().range(rows.length, rows.length + pageSize - 1);
+    if (result.error) return { data: null, error: result.error };
+    if (!result.data?.length) return { data: rows, error: null };
+    rows.push(...result.data);
+  }
+}
+
 function localSocialNotice(notice = "Friend leaderboards need the Supabase-powered web app so scores can sync between accounts."): SocialData {
   return { friends: [], invites: [], leaderboard: [], notice };
 }
@@ -1765,9 +1779,9 @@ async function setCloudImportedWorkoutFingerprints(client: SupabaseClient, finge
 
 async function getCloudExistingWorkoutFingerprints(client: SupabaseClient) {
   const [exercisesResult, sessionsResult, setsResult] = await Promise.all([
-    client.from("exercises").select("*"),
-    client.from("workout_sessions").select("*"),
-    client.from("workout_sets").select("*").order("set_number")
+    selectAll(() => client.from("exercises").select("*").order("id")),
+    selectAll(() => client.from("workout_sessions").select("*").order("id")),
+    selectAll(() => client.from("workout_sets").select("*").order("set_number").order("id"))
   ]);
   throwIfSupabaseError(exercisesResult.error);
   throwIfSupabaseError(sessionsResult.error);
