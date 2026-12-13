@@ -58,6 +58,44 @@ export function routesWithoutOtherWorkouts(routes: StackRoutes, to: AppRouteName
   return [...kept, existing ?? { key: newKey, name: to }];
 }
 
+/**
+ * The stack `next` with no screen moved past another. If a screen that was already open lower down
+ * comes to the top (a tab visited before, every route having a fixed id), it is reached by going
+ * back to it instead: the screens that were above it close. New screens still open on top.
+ *
+ * On the iPhone the native stack cannot move a screen it already holds: after the reorder the
+ * screen showed but the one underneath kept receiving every touch, so nothing scrolled or tapped.
+ */
+export function routesWithoutReorder<Route extends { key: string }>(previous: readonly Route[], next: readonly Route[]): Route[] {
+  const top = next.at(-1);
+  if (!top) return [...next];
+  const order = new Map(previous.map((route, index) => [route.key, index]));
+  const shared = next.map((route) => order.get(route.key)).filter((index): index is number => index !== undefined);
+  if (shared.every((index, position) => position === 0 || shared[position - 1] < index)) return [...next];
+  const topIndex = order.get(top.key);
+  if (topIndex === undefined) return [...next];
+  const stays = new Set(next.map((route) => route.key));
+  return [...previous.slice(0, topIndex).filter((route) => stays.has(route.key)), top];
+}
+
+type StackRouterLike<State extends { routes: { key: string }[]; index: number }, Action> = {
+  getStateForAction: (state: State, action: Action, options: never) => unknown;
+};
+
+/** The iPhone's stack router: the app's usual navigation, with routesWithoutReorder applied to every change. */
+export function withoutReorder<State extends { routes: { key: string }[]; index: number }, Action>(original: StackRouterLike<State, Action>) {
+  return {
+    getStateForAction(state: State, action: Action, options: never) {
+      const next = original.getStateForAction(state, action, options) as State | null;
+      if (!next || !Array.isArray(next.routes)) return next;
+      const routes = routesWithoutReorder(state.routes, next.routes);
+      return routes.length === next.routes.length && routes.every((route, index) => route === next.routes[index])
+        ? next
+        : { ...next, routes, index: routes.length - 1 };
+    }
+  };
+}
+
 export function navigationSection(route: AppRouteName): NavigationSection {
   if (route === "Home") return "Home";
   if (["Record", "Log", "ActiveWorkout", "FlowWorkout", "BodyCheckIn"].includes(route)) return "Record";

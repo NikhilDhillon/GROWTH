@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CommonActions, StackRouter } from "@react-navigation/routers";
-import { navigationSection, normalizeNavigationPath, parseNavigationPath, routesWithoutOtherWorkouts, serializeNavigationState, workoutRoute } from "./appNavigation";
+import { navigationSection, normalizeNavigationPath, parseNavigationPath, routesWithoutOtherWorkouts, routesWithoutReorder, serializeNavigationState, withoutReorder, workoutRoute } from "./appNavigation";
 
 const focused = (path: string) => parseNavigationPath(path)?.routes.at(-1);
 
@@ -128,5 +128,77 @@ describe("workout pages in the stack", () => {
     open("Home");
     expect(state.routes).toHaveLength(1);
     expect(state.routes[0].key).toBe(homeKey);
+  });
+});
+
+describe("the iPhone stack never moves a screen it already holds", () => {
+  const names = ["Home", "Record", "Progress", "Logs", "Social", "FlowWorkout"];
+  const original = StackRouter({ initialRouteName: "Home" });
+  const router = { ...original, ...withoutReorder(original) };
+  const options = { routeNames: names, routeParamList: {}, routeGetIdList: Object.fromEntries(names.map((name) => [name, () => name])) };
+  let state = router.getInitialState(options);
+  let made = 0;
+  const step = (action: Parameters<typeof router.getStateForAction>[1]) => {
+    const next = router.getStateForAction(state, action, options as never) as typeof state | null;
+    if (!next) throw new Error("Expected a navigation state");
+    state = next;
+  };
+  const tab = (name: string) => step(CommonActions.navigate(name));
+  const open = (to: "Home" | "FlowWorkout") => {
+    const routes = routesWithoutOtherWorkouts(state.routes, to, `${to}-${made++}`);
+    step(CommonActions.reset({ ...state, routes, index: routes.length - 1 }));
+  };
+  const stack = () => state.routes.map((route) => route.name);
+
+  it("goes back to a tab already open instead of moving it to the top", () => {
+    state = router.getInitialState(options);
+    const homeKey = state.routes[0].key;
+    tab("Progress");
+    tab("Logs");
+    expect(stack()).toEqual(["Home", "Progress", "Logs"]);
+    tab("Progress");
+    expect(stack()).toEqual(["Home", "Progress"]);
+    tab("Home");
+    expect(stack()).toEqual(["Home"]);
+    expect(state.routes[0].key).toBe(homeKey);
+    expect(state.index).toBe(0);
+  });
+
+  it("keeps a revisited tab's new params", () => {
+    state = router.getInitialState(options);
+    tab("Progress");
+    tab("Logs");
+    step(CommonActions.navigate("Progress", { exerciseId: 4 }));
+    expect(stack()).toEqual(["Home", "Progress"]);
+    expect(state.routes[1].params).toEqual({ exerciseId: 4 });
+  });
+
+  it("leaves flow mode for Home by closing it, not by moving Home above it", () => {
+    state = router.getInitialState(options);
+    tab("Record");
+    open("FlowWorkout");
+    open("Home");
+    expect(stack()).toEqual(["Home"]);
+  });
+
+  it("still opens new screens on top", () => {
+    state = router.getInitialState(options);
+    tab("Social");
+    tab("Logs");
+    expect(stack()).toEqual(["Home", "Social", "Logs"]);
+  });
+});
+
+describe("routesWithoutReorder", () => {
+  const r = (...keys: string[]) => keys.map((key) => ({ key }));
+  it("passes through pushes, pops and removals", () => {
+    expect(routesWithoutReorder(r("a", "b"), r("a", "b", "c"))).toEqual(r("a", "b", "c"));
+    expect(routesWithoutReorder(r("a", "b", "c"), r("a"))).toEqual(r("a"));
+    expect(routesWithoutReorder(r("a", "b", "c"), r("a", "c"))).toEqual(r("a", "c"));
+    expect(routesWithoutReorder(r("a", "b"), r("a", "x"))).toEqual(r("a", "x"));
+  });
+  it("turns a move to the top into going back to it", () => {
+    expect(routesWithoutReorder(r("a", "b", "c"), r("a", "c", "b"))).toEqual(r("a", "b"));
+    expect(routesWithoutReorder(r("a", "b", "c"), r("b", "c", "a"))).toEqual(r("a"));
   });
 });
