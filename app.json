@@ -12,6 +12,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.growthstrength",
+      "icon": "./assets/icon-phone.png",
       "infoPlist": {
         "NSSupportsLiveActivities": true
       }
