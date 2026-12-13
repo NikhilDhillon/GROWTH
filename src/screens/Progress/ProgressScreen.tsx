@@ -7,6 +7,7 @@ import { AnalyticsScreen } from "@/screens/Analytics/AnalyticsScreen";
 import { BodyProgressScreen } from "@/screens/Progress/BodyProgressScreen";
 import { BulkAnalyticsScreen } from "@/screens/BulkAnalytics/BulkAnalyticsScreen";
 import { useFitnessStore } from "@/store/useFitnessStore";
+import { ironMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 
@@ -29,5 +30,5 @@ export function ProgressScreen() {
 }
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   header: { gap: spacing.sm },
-  button: { minHeight: 44, padding: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: 8 }
+  button: { minHeight: 44, padding: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 8 }
 }));

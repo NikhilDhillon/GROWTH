@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Check, ChevronDown, ChevronUp, Scale } from "lucide-react-native";
 import { Button } from "@/components/Button";
 import { LineGraph } from "@/components/LineGraph";
@@ -21,6 +21,8 @@ import { formatCompactDate, formatWeekdayShort, todayIso } from "@/utils/date";
 import { buildPreviousLogs, formatLoggedLoad } from "@/utils/logs";
 import { annotateSessionProgress } from "@/utils/sessionDisplay";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironFont, ironMetrics, ironNumberScaleCap, ironType, isIron } from "@/utils/ironTheme";
+import { weightFromStorageUnit } from "@/utils/units";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 import { formatBodyWeight, formatWeight } from "@/utils/units";
@@ -94,15 +96,57 @@ export function AnalyticsScreen({ progressTabs, initialExerciseId, initialRange,
   const e1RMChangeFromStart = report.start && report.current
     ? (report.current.estimated1RM / report.start.estimated1RM - 1) * 100
     : null;
+  // Iron: every lift's best e1RM, as bars relative to the strongest.
+  const liftBests = useMemo(() => {
+    if (!isIron) return [];
+    const best = new Map<number, number>();
+    for (const point of points) if (point.date <= asOf && point.estimated1RM > (best.get(point.exerciseId) ?? 0)) best.set(point.exerciseId, point.estimated1RM);
+    return [...best].map(([exerciseId, e1RM]) => ({ exercise: exercises.find((item) => item.id === exerciseId), e1RM }))
+      .filter((item) => item.exercise).sort((a, b) => b.e1RM - a.e1RM).slice(0, 8);
+  }, [points, exercises, asOf]);
+  const [showLifts, setShowLifts] = useState(false);
   function contextLabel(key: string) {
     const point = report.points.find((p) => pointContextKey(p) === key) ?? points.find((p) => p.exerciseId === selected?.id && pointContextKey(p) === key);
     const sessions = report.points.length && pointContextKey(report.points[0]) === key ? report.points.length : points.filter((p) => p.exerciseId === selected?.id && pointContextKey(p) === key).length;
     const name = key.endsWith(":machine:untagged") ? "No machine tag" : point?.machineProfileId ? profiles.find((p) => p.id === point.machineProfileId)?.label ?? `Equipment ${point.machineProfileId}` : "Free weights / bodyweight";
     return `${name} · ${sessions} ${sessions === 1 ? "session" : "sessions"}`;
   }
+  const ironHeadline = isIron && report.current ? <View style={styles.ironHeadline} accessible
+    accessibilityLabel={`${selected?.name ?? "Lift"} estimated one rep max ${formatWeight(report.current.estimated1RM, unit)}${report.changeFromPreviousPercent === null ? "" : `, ${signed(report.changeFromPreviousPercent)} points versus the previous session`}`}>
+    <Label>{`${selected?.name ?? "Lift"} · e1RM ${unit}`}</Label>
+    <View style={styles.ironHeadlineRow}>
+      <Text maxFontSizeMultiplier={ironNumberScaleCap} style={styles.ironBig}>{Math.round(weightFromStorageUnit(report.current.estimated1RM, unit))}</Text>
+      <View style={styles.ironHeadlineSide}>
+        <Text maxFontSizeMultiplier={ironNumberScaleCap} style={[styles.ironPoints, (report.changeFromPreviousPercent ?? 0) < 0 && styles.negative, Math.abs(report.changeFromPreviousPercent ?? 0) < 0.05 && styles.ironFlat]}>{signed(report.changeFromPreviousPercent)}</Text>
+        <Label>{`${report.current.score.toFixed(0)} pts vs prior`}</Label>
+      </View>
+    </View>
+  </View> : null;
+  const ironRepMax = isIron && report.current ? <View style={styles.ironRepMax} accessibilityLabel="Estimated rep maxes">
+    {[1, 3, 5, 8].map((reps) => <View key={reps} style={styles.ironRepCell} accessible accessibilityLabel={`${reps} rep max about ${formatWeight(report.current!.estimated1RM / (1 + (reps === 1 ? 0 : reps) / 30), unit)}`}>
+      <Label>{`${reps}RM`}</Label>
+      <Text maxFontSizeMultiplier={ironNumberScaleCap} style={styles.ironRepValue}>{Math.round(weightFromStorageUnit(report.current!.estimated1RM / (1 + (reps === 1 ? 0 : reps) / 30), unit))}</Text>
+    </View>)}
+  </View> : null;
+  const ironLiftList = isIron && liftBests.length > 1 ? <View>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: showLifts }} onPress={() => setShowLifts(!showLifts)} style={pressableFeedback(styles.ironLiftToggle)}>
+      <Label>All lifts · best e1RM</Label>
+      {showLifts ? <ChevronUp size={18} color={palette.muted} /> : <ChevronDown size={18} color={palette.muted} />}
+    </Pressable>
+    {showLifts ? liftBests.map(({ exercise, e1RM }) => <Pressable key={exercise!.id} accessibilityRole="button" accessibilityLabel={`${exercise!.name}, best ${formatWeight(e1RM, unit)}`}
+      accessibilityState={{ selected: exercise!.id === selected?.id }} onPress={() => update({ ...selection, exerciseId: exercise!.id, comparisonKey: "" })} style={pressableFeedback(styles.ironLiftRow)}>
+      <View style={styles.ironLiftLine}>
+        <Body numberOfLines={1} style={[styles.ironLiftName, exercise!.id === selected?.id && styles.ironLiftNameActive]}>{exercise!.name}</Body>
+        <Text style={styles.ironLiftValue}>{Math.round(weightFromStorageUnit(e1RM, unit))}</Text>
+      </View>
+      <View style={styles.ironBarTrack}><View style={[styles.ironBarFill, { width: `${Math.max(4, e1RM / liftBests[0].e1RM * 100)}%` }]} /></View>
+    </Pressable>) : null}
+  </View> : null;
   return <Screen>
     {progressTabs}
     {preferences.error ? <Body>{preferences.error}</Body> : null}
+    {ironHeadline}
+    {ironRepMax}
     <Panel><SearchableExercisePicker exercises={available} selectedId={selected?.id} onSelect={(exerciseId) => update({ ...selection, exerciseId, comparisonKey: "" })} />
       {!available.length ? <Body>Record working sets to begin a growth history.</Body> : null}
       {report.contexts.length > 1 ? <View style={styles.group}><Label>Equipment context</Label>{report.contexts.map((key) => {
@@ -122,9 +166,12 @@ export function AnalyticsScreen({ progressTabs, initialExerciseId, initialRange,
       <LineGraph points={chart} suffix={chartMetric === "estimated1RM" ? ` ${unit}` : " pts"} height={210}
         emptyMessage={report.points.length ? "No sessions in this range. Pick a longer range." : "Log this exercise twice to draw a trend."} />
       <RangeSlider accessibilityLabel="Chart range" value={selection.range} onChange={(range) => update({ ...selection, range })} options={chartRanges} />
-      {report.current ? <View style={styles.statGrid}>
+      {report.current && !isIron ? <View style={styles.statGrid}>
         <Stat label="Best e1RM" value={formatWeight((bestE1RMPoint ?? report.current).estimated1RM, unit)} detail={formatCompactDate((bestE1RMPoint ?? report.current).date)} />
         <Stat label="Latest" value={formatWeight(report.current.estimated1RM, unit)} detail={formatCompactDate(report.current.date)} />
+        <Stat label="Vs start" value={signed(e1RMChangeFromStart)} detail={report.start ? `since ${formatCompactDate(report.start.date)}` : "No baseline"} tone={e1RMChangeFromStart === null ? undefined : e1RMChangeFromStart >= 0 ? "up" : "down"} />
+      </View> : report.current ? <View style={styles.statGrid}>
+        <Stat label="Best" value={formatWeight((bestE1RMPoint ?? report.current).estimated1RM, unit)} detail={formatCompactDate((bestE1RMPoint ?? report.current).date)} />
         <Stat label="Vs start" value={signed(e1RMChangeFromStart)} detail={report.start ? `since ${formatCompactDate(report.start.date)}` : "No baseline"} tone={e1RMChangeFromStart === null ? undefined : e1RMChangeFromStart >= 0 ? "up" : "down"} />
       </View> : <Body>{selection.comparisonKey && !report.contexts.includes(selection.comparisonKey) ? "No eligible history in this equipment context. Choose another context or range." : "No eligible observations yet. All recordings remain in History."}</Body>}
       {report.stale ? <Body style={styles.notice}>Last trained {report.ageCalendarDays} days ago · historical value.</Body> : null}
@@ -135,6 +182,7 @@ export function AnalyticsScreen({ progressTabs, initialExerciseId, initialRange,
         <Body>Bodyweight lifts need an observation on or before training, no older than 14 days. Two valid working sets establish a score. Version {report.current.metricVersion ?? "unavailable"}.</Body>
       </DetailsDisclosure> : null}
     </Panel>
+    {ironLiftList}
     {exclusions.some((issue) => issue.exerciseId === selected?.id && (issue.date === null || issue.date <= asOf)) ? <Panel><DetailsDisclosure title="Recorded entries excluded from points">
       {exclusions.filter((issue) => issue.exerciseId === selected?.id && (issue.date === null || issue.date <= asOf)).map((issue) => <Body key={issue.sessionId}>{issue.date ?? "Date unverified"}: {issue.reason}</Body>)}
       <Body>These entries remain in History.</Body>
@@ -162,11 +210,28 @@ function Stat({ label, value, detail, tone }: { label: string; value: string; de
 function signed(value: number | null) { return value === null ? "—" : `${value >= 0 ? "+" : ""}${value.toFixed(1)}%`; }
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   statGrid: { flexDirection: "row", gap: spacing.sm },
-  stat: { flex: 1, minWidth: 0, gap: 2, padding: spacing.md, borderRadius: 12, backgroundColor: palette.surfaceAlt },
-  statValue: { color: palette.ink, fontSize: 17, lineHeight: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  stat: { flex: 1, minWidth: 0, gap: 2, padding: spacing.md, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt, ...iron({ backgroundColor: "transparent", paddingHorizontal: 0, borderRadius: 0 }) },
+  statValue: { color: palette.ink, fontSize: 17, lineHeight: 22, fontWeight: "800", fontVariant: ["tabular-nums"], ...iron({ ...ironType.rowValue }) },
+  ironHeadline: { gap: 2, paddingTop: spacing.sm },
+  ironHeadlineRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.md },
+  ironBig: { color: palette.ink, ...ironFont.heavy, fontSize: 56, lineHeight: 58, fontVariant: ["tabular-nums"] },
+  ironHeadlineSide: { alignItems: "flex-end", paddingBottom: 6 },
+  ironPoints: { color: palette.accent, ...ironFont.bold, fontSize: 24, lineHeight: 28, fontVariant: ["tabular-nums"] },
+  ironRepMax: { flexDirection: "row", borderTopWidth: 1, borderColor: palette.border },
+  ironFlat: { color: palette.muted },
+  ironRepCell: { flex: 1, paddingVertical: spacing.sm, gap: 2 },
+  ironRepValue: { color: palette.ink, ...ironType.rowValue },
+  ironLiftToggle: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  ironLiftRow: { minHeight: 52, justifyContent: "center", gap: 6, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: palette.border },
+  ironLiftLine: { flexDirection: "row", alignItems: "baseline", gap: spacing.md },
+  ironLiftName: { flex: 1, color: palette.muted, ...ironType.body },
+  ironLiftNameActive: { color: palette.ink },
+  ironLiftValue: { color: palette.ink, ...ironType.rowValue },
+  ironBarTrack: { height: 2, backgroundColor: palette.surfaceAlt },
+  ironBarFill: { height: 2, backgroundColor: palette.action },
   statDetail: { color: palette.muted, fontSize: 12, lineHeight: 16 },
   notice: { color: palette.warning, fontWeight: "700" }, hint: { color: palette.muted, fontSize: 13, lineHeight: 18 }, positive: { color: palette.success }, negative: { color: palette.danger },
-  contextOption: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: "transparent" },
+  contextOption: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: "transparent", ...iron({ borderRadius: ironMetrics.radius }) },
   contextOptionActive: { borderColor: palette.ink },
   contextText: { flex: 1, color: palette.muted, fontWeight: "600" },
   contextTextActive: { color: palette.ink },
