@@ -20,8 +20,9 @@
     "android": {
       "package": "app.growthstrength",
       "versionCode": 1,
+      "icon": "./assets/icon-phone.png",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/adaptive-icon-phone.png",
         "monochromeImage": "./assets/adaptive-icon-monochrome.png",
         "backgroundColor": "#0d0d0d"
       },
@@ -47,6 +48,9 @@
           "imageWidth": 200,
           "backgroundColor": "#0d0d0d",
           "ios": {
+            "image": "./assets/splash-icon-phone.png"
+          },
+          "android": {
             "image": "./assets/splash-icon-phone.png"
           }
         }
