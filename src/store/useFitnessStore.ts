@@ -14,7 +14,7 @@ import { recordWorkoutEntry } from "@/database/database";
 import { createRequestId } from "@/utils/requestId";
 import { recordBodyCheckIn as recordStoredBodyCheckIn, deleteBodyCheckIn as deleteStoredBodyCheckIn } from "@/database/database";
 import { BodyCheckInCaptureInput, prepareBodyCheckInWrite } from "@/services/body/bodyCheckInRecording";
-import { acceptFriendInvite as acceptStoredFriendInvite, createCustomExercise as createStoredCustomExercise, createFriendInvite as createStoredFriendInvite, deleteBodyMeasurementLog as deleteStoredBodyMeasurementLog, deleteBodyWeightLog as deleteStoredBodyWeightLog, deleteWorkoutSession, importTrainingData as importStoredTrainingData, loadAllData, loadSocialData as loadStoredSocialData, loginUser, logoutUser, logWorkout, registerUser, removeFriend as removeStoredFriend, removeSplitSync as removeStoredSplitSync, requestPasswordReset, requestSplitSync as requestStoredSplitSync, respondSplitSync as respondStoredSplitSync, revokeFriendInvite as revokeStoredFriendInvite, saveActiveWorkout as saveStoredActiveWorkout, saveBodyMeasurementLog as saveStoredBodyMeasurementLog, saveBodyWeightLog as saveStoredBodyWeightLog, saveCompletedGuidedWorkouts as saveStoredCompletedGuidedWorkouts, saveMachineProfiles as saveStoredMachineProfiles, saveTemplateExercises as saveStoredTemplateExercises, setExerciseEnabled as setStoredExerciseEnabled, updateBodyMeasurementLog as updateStoredBodyMeasurementLog, updateBodyUnitPreferences as updateStoredBodyUnitPreferences, updateBodyWeightLog as updateStoredBodyWeightLog, updateConfigWeight, updateCurrentUserPassword, updateGuidedWorkoutPreferences as updateStoredGuidedWorkoutPreferences, updateTrainingSplit as updateStoredTrainingSplit, updateUnitSystem, updateWorkoutSession, updateWorkoutSessionMachineProfile } from "@/database/database";
+import { acceptFriendInvite as acceptStoredFriendInvite, createCustomExercise as createStoredCustomExercise, createFriendInvite as createStoredFriendInvite, deleteBodyMeasurementLog as deleteStoredBodyMeasurementLog, deleteBodyWeightLog as deleteStoredBodyWeightLog, deleteWorkoutSession, dismissRecoveredWorkoutDraft as dismissStoredRecoveredWorkoutDraft, importTrainingData as importStoredTrainingData, loadAllData, loadSocialData as loadStoredSocialData, loginUser, logoutUser, logWorkout, registerUser, removeFriend as removeStoredFriend, removeSplitSync as removeStoredSplitSync, requestPasswordReset, requestSplitSync as requestStoredSplitSync, respondSplitSync as respondStoredSplitSync, revokeFriendInvite as revokeStoredFriendInvite, saveActiveWorkout as saveStoredActiveWorkout, saveBodyMeasurementLog as saveStoredBodyMeasurementLog, saveBodyWeightLog as saveStoredBodyWeightLog, saveCompletedGuidedWorkouts as saveStoredCompletedGuidedWorkouts, saveMachineProfiles as saveStoredMachineProfiles, saveTemplateExercises as saveStoredTemplateExercises, setExerciseEnabled as setStoredExerciseEnabled, updateBodyMeasurementLog as updateStoredBodyMeasurementLog, updateBodyUnitPreferences as updateStoredBodyUnitPreferences, updateBodyWeightLog as updateStoredBodyWeightLog, updateConfigWeight, updateCurrentUserPassword, updateGuidedWorkoutPreferences as updateStoredGuidedWorkoutPreferences, updateTrainingSplit as updateStoredTrainingSplit, updateUnitSystem, updateWorkoutSession, updateWorkoutSessionMachineProfile } from "@/database/database";
 import { ImportResult, ParsedImportData } from "@/services/import/importService";
 import { ActiveWorkout, BodyMeasurementLog, BodyMeasurementValues, BodyPreferences, BodyWeightLog, CompletedGuidedWorkout, CustomExerciseInput, Exercise, ExerciseScorePoint, GuidedWorkoutPreferences, LoggedSetDraft, MachineProfile, MuscleScorePoint, MuscleStrengthConfig, SocialData, TemplateExercise, TemplateExercises, TrainingSplit, TrainingSplitDay, UnitSystem, User, WorkoutSession, WorkoutSet } from "@/types";
 import { assertCalendarDate } from "@/domain/calendar";
@@ -47,6 +47,8 @@ type FitnessState = {
   workoutReferences: WorkoutEntryReference[];
   recoveredWorkoutDrafts: RecoveredWorkoutDraft[];
   reloadSavedWorkoutDraft: () => Promise<void>;
+  /** Discards a reviewed recovered draft so flow mode can run again. */
+  dismissRecoveredWorkoutDraft: (id: string) => Promise<void>;
   completedGuidedWorkouts: CompletedGuidedWorkout[];
   /** Preserved migration evidence; recorded facts still come exclusively from sessions and sets. */
   workoutArchiveEvidence: unknown;
@@ -554,6 +556,14 @@ export const useFitnessStore = create<FitnessState>((set, get) => ({
     if (data.currentUser?.id !== get().currentUser?.id) throw new Error("Your account changed. Reload GROWTH before reviewing drafts.");
     set({ activeWorkout: data.activeWorkout, savedActiveWorkout: data.activeWorkoutSnapshot ?? data.activeWorkout,
       recoveredWorkoutDrafts: data.recoveredWorkoutDrafts, activeWorkoutDirty: false, activeDraftConflict: false, operationNotice: null });
+  },
+  dismissRecoveredWorkoutDraft: async (id) => {
+    const userId = get().currentUser?.id;
+    const recovery = get().recoveredWorkoutDrafts.find((item) => item.id === id);
+    if (!recovery) return;
+    const remaining = await dismissStoredRecoveredWorkoutDraft(recovery.draft);
+    if (get().currentUser?.id !== userId) return;
+    set({ recoveredWorkoutDrafts: remaining });
   },
   startActiveWorkout: async (activeWorkout) => {
     const userId = get().currentUser?.id;

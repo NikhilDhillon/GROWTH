@@ -46,6 +46,7 @@ import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { formatBodyWeight, formatWeight, formatWeightInput, weightFromStorageUnit, weightToStorageUnit } from "@/utils/units";
 import { createEmptyPlateCounts, formatElapsedWorkoutTime } from "@/utils/workout";
 import { createRequestId } from "@/utils/requestId";
+import { confirmDeletion } from "@/utils/deletion";
 
 const planBuilderSuggestions = 12;
 
@@ -61,6 +62,7 @@ export function GuidedWorkoutScreen({ focus = false }: { focus?: boolean } = {})
   const recoveredDrafts = useFitnessStore((state) => state.recoveredWorkoutDrafts);
   const conflict = useFitnessStore((state) => state.activeDraftConflict);
   const reloadSavedDraft = useFitnessStore((state) => state.reloadSavedWorkoutDraft);
+  const dismissRecovered = useFitnessStore((state) => state.dismissRecoveredWorkoutDraft);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const navigation = useNavigation<{ navigate: (route: string, params?: object) => void }>();
 
@@ -81,7 +83,8 @@ export function GuidedWorkoutScreen({ focus = false }: { focus?: boolean } = {})
   if (!activeWorkout) {
     return (
       <Screen>
-        {draftRecoveryPanels(exercises, recoveredDrafts ?? [], conflict, () => void reloadSavedDraft().catch((caught) => setRecoveryError(errorMessage(caught))), styles)}
+        {draftRecoveryPanels(exercises, recoveredDrafts ?? [], conflict, () => void reloadSavedDraft().catch((caught) => setRecoveryError(errorMessage(caught))),
+          (recovery) => void discardRecoveredDraft(recovery, dismissRecovered).catch((caught) => setRecoveryError(errorMessage(caught))), styles)}
         {recoveryError ? <Body style={styles.error}>{recoveryError}</Body> : null}
         <Panel>
           <SectionTitle>No workout in progress</SectionTitle>
@@ -97,7 +100,14 @@ export function GuidedWorkoutScreen({ focus = false }: { focus?: boolean } = {})
   return <ActiveGuidedWorkoutScreen activeWorkout={activeWorkout} focus={focus} />;
 }
 
-function draftRecoveryPanels(exercises: Exercise[], drafts: RecoveredWorkoutDraft[], conflict: boolean, reload: () => void, styles: ReturnType<typeof useStyles>["styles"]) {
+/** Asks before deleting a recovered copy. Flow mode stays blocked while any remain. */
+async function discardRecoveredDraft(recovery: RecoveredWorkoutDraft, dismiss: (id: string) => Promise<void>) {
+  const confirmed = await confirmDeletion({ title: "Discard this copy?",
+    message: "The values in this recovered copy will be deleted. Your current workout and recorded history are not affected.", confirmLabel: "Discard" });
+  if (confirmed) await dismiss(recovery.id);
+}
+
+function draftRecoveryPanels(exercises: Exercise[], drafts: RecoveredWorkoutDraft[], conflict: boolean, reload: () => void, discard: (recovery: RecoveredWorkoutDraft) => void, styles: ReturnType<typeof useStyles>["styles"]) {
   return <>
     {conflict ? <Panel>
       <SectionTitle>Workout draft conflict</SectionTitle>
@@ -111,6 +121,7 @@ function draftRecoveryPanels(exercises: Exercise[], drafts: RecoveredWorkoutDraf
         {`Set ${index + 1}: ${set.weight || "—"} ${recovery.draft.currentExercise.requestUnit ?? "(unit unrecorded)"} × ${set.reps || "—"}`}
       </Body>)}
       {recovery.draft.currentExercise.notes ? <Body>{recovery.draft.currentExercise.notes}</Body> : null}
+      <Pressable accessibilityRole="button" onPress={() => discard(recovery)} style={pressableFeedback(styles.secondaryButton)}><Body style={styles.buttonText}>Discard this copy</Body></Pressable>
     </Panel>)}
   </>;
 }
@@ -126,6 +137,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   const workoutRecords = useFitnessStore((state) => state.workoutRecords);
   const workoutReferences = useFitnessStore((state) => state.workoutReferences);
   const draftConflict = useFitnessStore((state) => state.activeDraftConflict);
+  const dismissRecovered = useFitnessStore((state) => state.dismissRecoveredWorkoutDraft);
   const recoveredDrafts = useFitnessStore((state) => state.recoveredWorkoutDrafts);
   const reloadSavedDraft = useFitnessStore((state) => state.reloadSavedWorkoutDraft);
   const bodyWeightLogs = useFitnessStore((state) => state.bodyWeightLogs);
@@ -1076,7 +1088,8 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
 
   return (
     <Screen>
-      {draftRecoveryPanels(exercises, recoveredDrafts ?? [], draftConflict, () => void reloadSavedDraft().catch((caught) => setError(errorMessage(caught))), styles)}
+      {draftRecoveryPanels(exercises, recoveredDrafts ?? [], draftConflict, () => void reloadSavedDraft().catch((caught) => setError(errorMessage(caught))),
+        (recovery) => void discardRecoveredDraft(recovery, dismissRecovered).catch((caught) => setError(errorMessage(caught))), styles)}
       <View style={styles.titleRow}>
         <View style={styles.titleCopy}>
           <Title>{activeWorkout.workoutLabel ?? (activeWorkout.plannedMuscles.join(" / ") || "Workout")}</Title>

@@ -278,6 +278,22 @@ function preserveLocalDraft(data: WebDatabase, draft: ActiveWorkout) {
   writeDatabase(data);
 }
 
+/** Discards a reviewed recovered draft. Flow mode stays blocked while any remain. Returns the drafts that remain. */
+export async function dismissRecoveredWorkoutDraft(draft: ActiveWorkout): Promise<RecoveredWorkoutDraft[]> {
+  if (supabase) {
+    await requireCloudUser(supabase);
+    const result = await supabase.rpc("dismiss_recovered_workout_draft", { p_draft: draft });
+    throwIfSupabaseError(result.error);
+    return Array.isArray(result.data) ? result.data as RecoveredWorkoutDraft[] : [];
+  }
+  return withLocalDatabaseLock(() => {
+    const data = readDatabase();
+    data.recoveredWorkoutDrafts = data.recoveredWorkoutDrafts.filter((record) => !sameStoredJson(record.draft, draft));
+    writeDatabase(data);
+    return data.recoveredWorkoutDrafts;
+  });
+}
+
 function writeWorkoutSession(data: WebDatabase, input: WorkoutWriteInput) {
   const receipt = input.requestId ? data.workoutWriteRequests[input.requestId] : undefined;
   if (receipt) {
