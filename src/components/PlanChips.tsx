@@ -5,6 +5,7 @@ import { Check, Link2, X } from "lucide-react-native";
 import { Body } from "@/components/Text";
 import { confirmHaptic, tickHaptic } from "@/utils/haptics";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironMetrics, ironOr } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 
@@ -171,7 +172,7 @@ export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPai
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.name} from today's plan`} hitSlop={touchHitSlop} disabled={disabled}
           onPress={() => onRemove(item.id)} style={pressableFeedback(styles.remove)}>
-          <X size={14} color={current ? palette.surface : palette.muted} />
+          <X size={14} color={current ? ironOr(palette.background, palette.onAction) : palette.muted} />
         </Pressable>
       </View>
     );
@@ -205,19 +206,20 @@ export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPai
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  group: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", maxWidth: "100%", gap: 2, padding: 2, borderRadius: 999, borderWidth: 1, borderStyle: "dashed", borderColor: palette.muted },
+  group: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", maxWidth: "100%", gap: 2, padding: 2, borderRadius: 999, borderWidth: 1, borderStyle: "dashed", borderColor: palette.muted, ...iron({ borderRadius: ironMetrics.radius }) },
   chip: {
     minHeight: 36, maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingLeft: spacing.md, paddingRight: spacing.sm,
     borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface,
+    ...iron({ borderRadius: ironMetrics.chipRadius, backgroundColor: "transparent" }),
     ...(Platform.OS === "web" ? { touchAction: "none", userSelect: "none", cursor: "grab" } as object : {})
   },
-  chipCurrent: { backgroundColor: palette.ink, borderColor: palette.ink },
+  chipCurrent: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
   chipDone: { backgroundColor: palette.surfaceAlt, borderColor: palette.surfaceAlt, paddingRight: spacing.md },
   chipTarget: { borderColor: palette.ink, backgroundColor: palette.surfaceAlt },
   chipLifted: { zIndex: 10, opacity: 0.92, borderColor: palette.ink },
   label: { flexShrink: 1, minHeight: 34, justifyContent: "center" },
   chipText: { color: palette.ink, fontWeight: "700", fontSize: 13, flexShrink: 1 },
-  chipCurrentText: { color: palette.surface },
+  chipCurrentText: { color: ironOr(palette.background, palette.onAction) },
   doneText: { color: palette.muted, fontWeight: "700", fontSize: 13, flexShrink: 1 },
   remove: { width: 20, height: 28, alignItems: "center", justifyContent: "center" },
   link: { width: 22, height: 28, alignItems: "center", justifyContent: "center" },

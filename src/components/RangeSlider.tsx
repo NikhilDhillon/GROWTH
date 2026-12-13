@@ -5,6 +5,7 @@ import { Body } from "@/components/Text";
 import { rangeStopAt } from "@/utils/chartRange";
 import { tickHaptic } from "@/utils/haptics";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironType } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 
 export type RangeSliderOption<T extends string> = { key: T; short: string; label: string; marked: boolean };
@@ -99,14 +100,14 @@ export function RangeSlider<T extends string>({ options, value, onChange, access
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   wrap: { gap: 2 },
-  label: { color: palette.ink, fontSize: 14, fontWeight: "700", textAlign: "center", paddingBottom: spacing.xs },
+  label: { color: palette.ink, fontSize: 14, fontWeight: "700", textAlign: "center", paddingBottom: spacing.xs, ...iron({ ...ironType.label, fontSize: 15 }) },
   track: { height: 36, justifyContent: "center", ...(Platform.OS === "web" ? { cursor: "pointer", touchAction: "pan-y", userSelect: "none" } as object : {}) },
   inner: { position: "absolute", left: inset, right: inset, top: 0, bottom: 0, justifyContent: "center" },
-  rail: { position: "absolute", left: 0, right: 0, height: 4, borderRadius: 2, backgroundColor: palette.border },
-  fill: { position: "absolute", left: 0, height: 4, borderRadius: 2, backgroundColor: palette.ink },
-  tick: { position: "absolute", width: 6, height: 6, marginLeft: -3, borderRadius: 3, backgroundColor: palette.border },
-  tickPassed: { backgroundColor: palette.ink },
-  thumb: { position: "absolute", width: thumbSize, height: thumbSize, marginLeft: -inset, borderRadius: inset, backgroundColor: palette.ink, borderWidth: 3, borderColor: palette.surface },
+  rail: { position: "absolute", left: 0, right: 0, height: 4, borderRadius: 2, backgroundColor: palette.border, ...iron({ backgroundColor: palette.surfaceAlt }) },
+  fill: { position: "absolute", left: 0, height: 4, borderRadius: 2, backgroundColor: palette.ink, ...iron({ backgroundColor: palette.accent }) },
+  tick: { position: "absolute", width: 6, height: 6, marginLeft: -3, borderRadius: 3, backgroundColor: palette.border, ...iron({ backgroundColor: palette.surfaceAlt }) },
+  tickPassed: { backgroundColor: palette.ink, ...iron({ backgroundColor: palette.accent }) },
+  thumb: { position: "absolute", width: thumbSize, height: thumbSize, marginLeft: -inset, borderRadius: inset, backgroundColor: palette.ink, borderWidth: 3, borderColor: palette.surface, ...iron({ borderColor: palette.background }) },
   marks: { height: 18, marginHorizontal: inset },
   mark: { position: "absolute", width: 36, marginLeft: -18, textAlign: "center", color: palette.muted, fontSize: 12, lineHeight: 16 },
   markActive: { color: palette.ink, fontWeight: "700" }

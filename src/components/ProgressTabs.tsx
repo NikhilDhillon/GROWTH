@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { Body } from "@/components/Text";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironType } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 
@@ -42,7 +43,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
     borderRadius: 10,
-    backgroundColor: palette.surfaceAlt
+    backgroundColor: palette.surfaceAlt,
+    ...iron({ padding: 0, gap: spacing.lg, borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, backgroundColor: "transparent" })
   },
   tab: {
     flex: 1,
@@ -50,16 +52,20 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.sm
+    paddingHorizontal: spacing.sm,
+    ...iron({ flex: 0, borderRadius: 0, paddingHorizontal: 0, borderBottomWidth: 3, borderBottomColor: "transparent", marginBottom: -1 })
   },
   tabActive: {
-    backgroundColor: palette.ink
+    backgroundColor: palette.action,
+    ...iron({ backgroundColor: "transparent", borderBottomColor: palette.accent })
   },
   text: {
     color: palette.ink,
-    fontWeight: "900"
+    fontWeight: "900",
+    ...iron({ ...ironType.label, fontSize: 16, lineHeight: 20, color: palette.muted })
   },
   textActive: {
-    color: palette.surface
+    color: palette.onAction,
+    ...iron({ color: palette.ink })
   }
 }));
