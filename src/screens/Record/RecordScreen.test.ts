@@ -27,8 +27,10 @@ vi.mock("@/store/useFitnessStore", () => ({ useFitnessStore: (select: (value: ob
   exercises: session.exercises, sessions: session.sessions, sets: session.sets, bodyMeasurementLogs: session.bodyLogs, bodyUnitPreferences: { weight: "lb", circumference: "in" }, unitSystem: "lb", recordBodyCheckIn: session.recordBody,
   saveTrainingSplit: session.saveSplit, socialData: session.social, loadSocial: session.loadSocial }) }));
 vi.mock("react-native", () => ({ useColorScheme: () => "light", ActivityIndicator: "ActivityIndicator", Modal: "Modal", ScrollView: "ScrollView", Pressable: "Pressable", TextInput: "TextInput", View: "View", StyleSheet: { create: (value: unknown) => value }, Platform: { OS: "web", select: (value: { web: unknown }) => value.web } }));
-vi.mock("lucide-react-native", () => ({ Check: "Check", ChevronDown: "ChevronDown", ChevronRight: "ChevronRight", Dumbbell: "Dumbbell", Minus: "Minus", Pencil: "Pencil", Plus: "Plus", Scale: "Scale", Search: "Search", Timer: "Timer", X: "X" }));
+vi.mock("lucide-react-native", () => ({ Check: "Check", ChevronDown: "ChevronDown", ChevronRight: "ChevronRight", Dumbbell: "Dumbbell", Flag: "Flag", Minus: "Minus", Pencil: "Pencil", Plus: "Plus", Scale: "Scale", Search: "Search", Timer: "Timer", X: "X" }));
 vi.mock("@/components/BottomSheet", () => ({ BottomSheet: "BottomSheet" }));
+vi.mock("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
+vi.mock("@/components/LogoMark", () => ({ LogoMark: "LogoMark" }));
 vi.mock("@/components/Panel", () => ({ Panel: "Panel" }));
 vi.mock("@/components/Screen", () => ({ Screen: "Screen" }));
 vi.mock("@/components/Text", () => ({ Body: "Body", Label: "Label", SectionTitle: "SectionTitle", Title: "Title" }));
@@ -167,6 +169,23 @@ it("starts the saved schedule with its stable identity and muscles from Home", a
   await pressHome("Start workout");
   expect(session.start).toHaveBeenCalledWith(expect.objectContaining({ templateId: "legacy-weekday:mon", day: expect.objectContaining({ muscles: ["Forearms"] }) }));
   expect(session.navigate).toHaveBeenCalledWith("ActiveWorkout");
+});
+
+it("offers the saved split's own sessions on a rest day, next one first, each with its weekday's plan", async () => {
+  // todaySplitDay is mocked to the first day, so Saturday is today and a rest day.
+  session.split = { days: [
+    { key: "sat", label: "Sat", muscles: [] },
+    { key: "sun", label: "Sun", muscles: ["Chest", "Triceps"] },
+    { key: "mon", label: "Mon", muscles: ["Back", "Biceps"] },
+    { key: "wed", label: "Wed", muscles: ["Chest", "Triceps"] }
+  ] };
+  pressHome("Train anyway");
+  const options = elements(renderHome()).filter((item) => typeof item.props.accessibilityLabel === "string" && item.props.accessibilityLabel.startsWith("Start "));
+  expect(options.map((item) => item.props.accessibilityLabel)).toEqual([
+    "Start Chest / Triceps, Sunday's session", "Start Back / Biceps, Monday's session", "Start Chest / Triceps, Wednesday's session"
+  ]);
+  await homeOption("Start Chest / Triceps, Wednesday's session").props.onPress();
+  expect(session.start).toHaveBeenCalledWith(expect.objectContaining({ templateId: "legacy-weekday:wed", label: "Chest / Triceps" }));
 });
 
 it("keeps another workout available as a secondary choice when today's plan starts directly", async () => {

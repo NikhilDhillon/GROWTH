@@ -9,6 +9,7 @@ import { cloneTrainingSplitDays, sameTrainingSplitDays, setSplitDayMuscles, spli
 import { workoutTemplates } from "@/constants/workoutTemplates";
 import type { TrainingSplitDay } from "@/types";
 import { dayName, sameMuscles } from "@/utils/schedule";
+import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
@@ -144,7 +145,7 @@ function Chip({ label, role, selected, disabled, onPress }: {
       onPress={onPress}
       style={pressableFeedback([styles.chip, selected && styles.chipSelected])}
     >
-      {selected ? <Check size={14} color={palette.surface} /> : null}
+      {selected ? <Check size={14} color={ironOr(palette.background, palette.onAction)} /> : null}
       <Body style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Body>
     </Pressable>
   );
@@ -158,7 +159,7 @@ function joinNames(names: string[]) {
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   scroll: { flexShrink: 1 },
   dayList: { gap: spacing.sm, paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm },
-  day: { borderRadius: 14, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: "transparent" },
+  day: { borderRadius: isIron ? ironMetrics.radius : 14, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: "transparent" },
   dayOpen: { borderColor: palette.border },
   dayHeader: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
   dayCopy: { flex: 1, minWidth: 0, gap: 2 },
@@ -168,9 +169,9 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   dayBody: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   chip: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
-  chipSelected: { backgroundColor: palette.ink, borderColor: palette.ink },
+  chipSelected: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
   chipText: { color: palette.ink, fontWeight: "700", fontSize: 13 },
-  chipTextSelected: { color: palette.surface },
+  chipTextSelected: { color: ironOr(palette.background, palette.onAction) },
   footer: { gap: spacing.sm, paddingHorizontal: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
   errorText: { color: palette.danger, fontWeight: "800" },
   actions: { flexDirection: "row", gap: spacing.sm },
