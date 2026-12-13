@@ -4,13 +4,13 @@ import type { TextStyle, ViewStyle } from "react-native";
 import { darkPalette, lightPalette, ThemePalette } from "@/utils/theme";
 
 /**
- * "Iron": the iPhone's own look. A near-black field, condensed uppercase numbers,
+ * "Iron": the phone apps' own look. A near-black field, condensed uppercase numbers,
  * hairlines instead of cards, and one orange accent. Everything here applies only
- * on iOS: the web app and Android keep the palettes in theme.ts untouched.
+ * on iOS and Android: the web app keeps the palettes in theme.ts untouched.
  */
 function detectPhone() {
   try {
-    return Platform.OS === "ios";
+    return Platform.OS === "ios" || Platform.OS === "android";
   } catch {
     // Unit tests mock react-native without Platform.
     return false;
