@@ -6,6 +6,7 @@ import { X } from "lucide-react-native";
 import { bottomSheetLayout } from "@/components/bottomSheetLayout";
 import { useKeyboardHeight } from "@/utils/keyboard";
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironMetrics, ironType } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 
@@ -79,6 +80,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     backgroundColor: palette.surface,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
+    ...iron({ borderTopLeftRadius: 12, borderTopRightRadius: 12 }),
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: palette.border,
@@ -97,7 +99,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    paddingHorizontal: spacing.lg
+    paddingHorizontal: spacing.lg,
+    ...iron({ paddingHorizontal: ironMetrics.margin })
   },
   headerCopy: {
     flex: 1,
@@ -109,17 +112,20 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1.1,
-    textTransform: "uppercase"
+    textTransform: "uppercase",
+    ...iron({ ...ironType.label })
   },
   title: {
     color: palette.ink,
     fontSize: 18,
-    fontWeight: "800"
+    fontWeight: "800",
+    ...iron({ ...ironType.title, fontSize: 28, lineHeight: 30 })
   },
   close: {
     width: 40,
     height: 40,
     borderRadius: 999,
+    ...iron({ width: 44, height: 44, borderRadius: ironMetrics.radius }),
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.surfaceAlt
@@ -128,6 +134,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingBottom: spacing.sm,
     gap: 2,
-    flexShrink: 1
+    flexShrink: 1,
+    // Iron: sheet rows line up with the sheet title.
+    ...iron({ paddingHorizontal: ironMetrics.margin })
   }
 }));
