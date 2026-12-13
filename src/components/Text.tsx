@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { StyleSheet, Text as NativeText, TextProps } from "react-native";
 
 import { createThemedStyles } from "@/utils/themedStyles";
+import { iron, ironType } from "@/utils/ironTheme";
 
 export function Title({ children, style, ...props }: TextProps & { children: ReactNode }) {
   const { palette, styles } = useStyles();
@@ -28,12 +29,14 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     color: palette.ink,
     fontSize: 32,
     fontWeight: "800",
-    letterSpacing: -0.8
+    letterSpacing: -0.8,
+    ...iron({ ...ironType.title })
   },
   sectionTitle: {
     color: palette.ink,
     fontSize: 18,
-    fontWeight: "700"
+    fontWeight: "700",
+    ...iron({ ...ironType.label, fontSize: 15, lineHeight: 18, color: palette.muted })
   },
   body: {
     color: palette.muted,
@@ -45,6 +48,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.1,
     fontWeight: "700",
-    textTransform: "uppercase"
+    textTransform: "uppercase",
+    ...iron({ ...ironType.label })
   }
 }));
