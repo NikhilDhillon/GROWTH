@@ -48,26 +48,26 @@ function webHaptic(milliseconds: number) {
   }
 }
 
-/** iPhone only (Iron): a heavy thud for LOG SET. */
+/** Phones only (Iron): a heavy thud for LOG SET. */
 export function heavyHaptic() {
-  if (Platform.OS !== "ios") return;
+  if (Platform.OS === "web") return;
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
 }
 
-/** iPhone only (Iron): the workout is finished. */
+/** Phones only (Iron): the workout is finished. */
 export function successHaptic() {
-  if (Platform.OS !== "ios") return;
+  if (Platform.OS === "web") return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 }
 
-/** iPhone only (Iron): ten seconds of rest left. */
+/** Phones only (Iron): ten seconds of rest left. */
 export function warningHaptic() {
-  if (Platform.OS !== "ios") return;
+  if (Platform.OS === "web") return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
 }
 
-/** iPhone only (Iron): three light pulses for a new best. */
+/** Phones only (Iron): three light pulses for a new best. */
 export function newBestHaptic() {
-  if (Platform.OS !== "ios") return;
+  if (Platform.OS === "web") return;
   for (const delay of [0, 120, 240]) setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined), delay);
 }
