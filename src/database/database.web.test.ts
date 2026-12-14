@@ -28,6 +28,10 @@ let rejectWrite: boolean;
 function workout(): ActiveWorkout {
   return { ...createActiveWorkout({ key: "mon", label: "Monday", muscles: ["Chest"] }), workoutId: "00000000-0000-4000-8000-000000000001", startedAt: timestamp, workoutDate: date };
 }
+/** Mirrors the API's row window, which never returns more than 1000 rows. */
+function page<T extends { data: unknown; error: unknown }>(result: T, from: number, to: number): T {
+  return Array.isArray(result.data) ? { ...result, data: result.data.slice(from, Math.min(to + 1, from + 1000)) } : result;
+}
 function completed(active = workout()): CompletedGuidedWorkout {
   return { ...active, id: active.startedAt, finishedAt: `${date}T13:00:00.000Z` };
 }
@@ -184,7 +188,7 @@ describe("local browser body compatibility", () => {
 });
 
 describe("cloud body migration authority", () => {
-  function mockBodyQueries(retired: boolean, missingModern: boolean) {
+  function mockBodyQueries(retired: boolean, missingModern: boolean, sets: unknown[] = []) {
     client.from.mockImplementation((table: string) => {
       const filters = new Map<string, unknown>();
       function result() {
@@ -192,6 +196,7 @@ describe("cloud body migration authority", () => {
           ? { data: null, error: { code: "42P01", message: 'relation "public.body_measurement_logs" does not exist' } }
           : { data: [], error: null };
         if (table === "body_weight_logs") return { data: localData().bodyWeightLogs, error: null };
+        if (table === "workout_sets") return { data: sets, error: null };
         if (table === "app_settings" && filters.get("key") === "workout_reference_migration_v1") return { data: { value: "true" }, error: null };
         if (table === "app_settings" && filters.get("key") === "body_measurements_legacy_migrated") {
           return { data: retired ? { value: '{"version":1}' } : null, error: null };
@@ -203,6 +208,7 @@ describe("cloud body migration authority", () => {
         select: () => query, order: () => query,
         eq: (field: string, value: unknown) => { filters.set(field, value); return query; },
         maybeSingle: async () => result(),
+        range: async (from: number, to: number) => page(result(), from, to),
         then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve)
       };
       return query;
@@ -228,6 +234,13 @@ describe("cloud body migration authority", () => {
     mockBodyQueries(false, false);
     expect((await web.loadAllData()).bodyMeasurementLogs).toEqual([]);
     expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  it("loads every set past the API's 1000-row window", async () => {
+    const web = await adapter(true);
+    const sets = Array.from({ length: 2500 }, (_, index) => ({ ...localData().sets[0], id: index + 1 }));
+    mockBodyQueries(false, false, sets);
+    expect((await web.loadAllData()).sets.map((set) => set.id)).toEqual(sets.map((set) => set.id));
   });
 });
 
@@ -688,6 +701,19 @@ describe("browser Phase 3 recording lifecycle", () => {
     expect(await firstTab.saveActiveWorkout(candidates[0])).toEqual(data.activeWorkout);
   });
 
+  it("discards a reviewed recovered draft so flow mode can run again", async () => {
+    const firstTab = await adapter();
+    const secondTab = await adapter();
+    const draft = (await firstTab.loadAllData()).activeWorkout!;
+    const candidates = ["A", "B"].map((workoutLabel) => ({ ...draft, workoutLabel }));
+    await Promise.allSettled([firstTab.saveActiveWorkout(candidates[0]), secondTab.saveActiveWorkout(candidates[1])]);
+    expect((await firstTab.loadAllData()).recoveredWorkoutDrafts).toHaveLength(1);
+    expect(await firstTab.dismissRecoveredWorkoutDraft(candidates[1])).toEqual([]);
+    const data = await firstTab.loadAllData();
+    expect(data.recoveredWorkoutDrafts).toEqual([]);
+    expect(data.activeWorkout).toMatchObject({ workoutLabel: "A" });
+  });
+
   it("serializes unrelated document writes with workout recording", async () => {
     const tabA = await adapter();
     const tabB = await adapter();
@@ -791,6 +817,7 @@ describe("browser Phase 3 recording lifecycle", () => {
       }
       const query = { select: () => query, order: () => query,
         eq: (field: string, value: unknown) => { filters.set(field, value); return query; }, maybeSingle: async () => result(),
+        range: async (from: number, to: number) => page(result(), from, to),
         then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve) };
       return query;
     });
