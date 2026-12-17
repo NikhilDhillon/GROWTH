@@ -6,7 +6,7 @@ const watchTicks = 60;
 /** The rest ring reads like a kitchen timer: a full turn is three minutes. */
 const restFaceSeconds = 180;
 const secondsPerTick = restFaceSeconds / watchTicks;
-import { Check, Plus, Settings2 } from "lucide-react-native";
+import { Check, ChevronRight, Plus, Settings2 } from "lucide-react-native";
 import { LayoutAnimation } from "react-native";
 
 import { FlowLoadGhost } from "@/components/FlowLoadGhost";
@@ -68,6 +68,8 @@ type Props = {
   onEndExercise?: () => void;
   /** What you did last time, under the set row: when, and each working set, e.g. "95 × 8". */
   lastTime?: { ago: string; sets: readonly string[] } | null;
+  /** Tapping last time opens the exercise's full history. */
+  onLastTimePress?: () => void;
   /** The weight dial's step choices; picking one is remembered. */
   stepChoices?: readonly number[];
   onStepChange?: (step: number) => void;
@@ -417,18 +419,28 @@ export function FlowSetLogger(props: Props) {
           <Plus size={15} color={palette.muted} />
         </Pressable>}
       </View>
-      {isIron && props.lastTime && (!ironPlan || ironPlan.lastTime) ? <View accessible accessibilityLabel={`Last time ${lastValue ?? ""}, ${props.lastTime.ago}${props.toBeat ? `. To beat ${props.toBeat}` : ""}`} style={styles.ironLast}>
+      {isIron && props.lastTime && (!ironPlan || ironPlan.lastTime) ? <Pressable accessibilityRole={props.onLastTimePress ? "button" : undefined}
+        accessibilityLabel={`Last time ${lastValue ?? ""}, ${props.lastTime.ago}${props.toBeat ? `. To beat ${props.toBeat}` : ""}`}
+        accessibilityHint={props.onLastTimePress ? "Shows every session of this exercise" : undefined}
+        disabled={!props.onLastTimePress} onPress={props.onLastTimePress} hitSlop={{ top: 6, bottom: 6, left: 0, right: 0 }}
+        style={pressableFeedback(styles.ironLast)}>
         <View style={styles.ironLastSide}>
           <Body style={styles.ironLastLabel}>Last time</Body>
           <Body style={styles.ironLastValue}>{lastValue ?? "—"}</Body>
         </View>
-        {props.toBeat ? <View style={styles.ironLastSide}>
-          <Body style={styles.ironLastLabel}>To beat</Body>
-          <Body style={[styles.ironLastValue, styles.ironToBeat]}>{props.toBeat}</Body>
-        </View> : <Body style={styles.ironLastLabel}>{props.lastTime.ago}</Body>}
-      </View> : null}
-      {!isIron && props.lastTime ? <View accessibilityLabel={`Last time, ${props.lastTime.ago}: ${props.lastTime.sets.map((text, index) => `set ${index + 1} ${text}`).join(", ")}`} style={styles.last}>
-        <Body style={styles.lastLabel}>LAST TIME <Body style={styles.lastAgo}>· {props.lastTime.ago}</Body></Body>
+        <View style={styles.ironLastEnd}>
+          {props.toBeat ? <View style={styles.ironLastSide}>
+            <Body style={styles.ironLastLabel}>To beat</Body>
+            <Body style={[styles.ironLastValue, styles.ironToBeat]}>{props.toBeat}</Body>
+          </View> : <Body style={styles.ironLastLabel}>{props.lastTime.ago}</Body>}
+          {props.onLastTimePress ? <ChevronRight size={16} color={palette.muted} /> : null}
+        </View>
+      </Pressable> : null}
+      {!isIron && props.lastTime ? <Pressable accessibilityRole={props.onLastTimePress ? "button" : undefined}
+        accessibilityLabel={`Last time, ${props.lastTime.ago}: ${props.lastTime.sets.map((text, index) => `set ${index + 1} ${text}`).join(", ")}`}
+        accessibilityHint={props.onLastTimePress ? "Shows every session of this exercise" : undefined}
+        disabled={!props.onLastTimePress} onPress={props.onLastTimePress} style={pressableFeedback(styles.last)}>
+        <Body style={styles.lastLabel}>LAST TIME <Body style={styles.lastAgo}>· {props.lastTime.ago}{props.onLastTimePress ? " · all ›" : ""}</Body></Body>
         {props.lastTime.sets.map((text, index) => {
           if (plan?.lastTime === "compact" && index !== lastFocus) return null;
           const now = index === workingOrdinal;
@@ -438,7 +450,7 @@ export function FlowSetLogger(props: Props) {
             <Body style={[styles.lastRowValue, now && styles.lastRowTextNow]}>{text}</Body>
           </View>;
         })}
-      </View> : null}
+      </Pressable> : null}
 
       {(props.onNote || props.machine) && (!layout || layout.noteRow) ? <View style={styles.noteRow}>
         {props.onNote ? <Pressable accessibilityRole="button" accessibilityLabel={props.note?.trim() ? `Note: ${props.note.trim()}. Edit note` : "Add a note"} disabled={disabled}
@@ -866,6 +878,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   ironLastSide: { flexDirection: "row", alignItems: "baseline", gap: spacing.sm },
   ironLastLabel: { color: palette.muted, ...ironType.label },
   ironLastValue: { color: palette.ink, ...ironType.rowValue },
+  ironLastEnd: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   ironToBeat: { color: palette.accent },
   ironHub: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
   ironHubOpen: { backgroundColor: palette.ink, borderColor: palette.ink },

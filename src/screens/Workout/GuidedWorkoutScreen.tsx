@@ -30,13 +30,13 @@ import { getBodyweightEstimateForDate, getClosestBodyweightForDate } from "@/ser
 import { bodyweightLookupMessage } from "@/services/workouts/recordingContext";
 import { buildGuidedPrescription, buildGuidedRecommendation } from "@/services/guidedWorkout/guidedWorkoutService";
 import { assertGuidedObservationsConfirmed, buildUnconfirmedGuidedSets, canConfirmGuidedObservation, confirmGuidedObservation, GuidedCommitAttempt, isGuidedObservationConfirmed, sameGuidedExerciseDraft, sameGuidedSetValues } from "@/services/guidedWorkout/guidedObservationService";
-import { calculateSessionPerformance, findStrengthReference, performanceHistoryForContext } from "@/services/strength/strengthService";
+import { calculateEstimated1RM, calculateSessionPerformance, findStrengthReference, performanceHistoryForContext } from "@/services/strength/strengthService";
 import { existingExerciseNamed } from "@/services/workouts/customExercises";
 import { finalizeSetCapture, flowCapturedSet, isLoggedSet, plannedSuggestion, stampSetCapture } from "@/services/workouts/setCapture";
 import { expectedReps, flowHistoryForRow, nextFlowRow, plannedFlowLoad } from "@/services/workouts/setPrediction";
 import { flowLoadGhost } from "@/services/workouts/loadGhost";
 import { flowLoadStep, loadStepChoices, loadStepKey } from "@/services/workouts/loadStep";
-import { latestSession, shortAgo, timeAgo } from "@/services/workouts/lastPerformance";
+import { exerciseHistory, latestSession, shortAgo, timeAgo } from "@/services/workouts/lastPerformance";
 import { clearRestAlert, primeRestAlerts, showRestAlert } from "@/services/workouts/restAlerts";
 import { releaseWorkoutActivity, showWorkoutActivity, type WorkoutActivityState } from "@/services/workouts/workoutActivity";
 import { learnedTemplateExercises, sameTemplateExercises, templateExerciseKeys } from "@/services/workouts/templateExercises";
@@ -52,6 +52,7 @@ import { createEmptyPlateCounts, formatElapsedWorkoutTime } from "@/utils/workou
 import { createRequestId } from "@/utils/requestId";
 import { keyboardDismissProps, keyboardScrollProps } from "@/utils/keyboard";
 import { confirmDeletion } from "@/utils/deletion";
+import { formatWeekdayShort } from "@/utils/date";
 
 const planBuilderSuggestions = 12;
 
@@ -183,6 +184,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   const [editingRow, setEditingRow] = useState<{ exercise: string; row: number } | null>(null);
   const [swapMode, setSwapMode] = useState<"skip" | "later">("skip");
   const [machineSheet, setMachineSheet] = useState(false);
+  const [historySheet, setHistorySheet] = useState(false);
   const autoSaved = useRef<string | null>(null);
   /** What to open once the current exercise's sets are saved, e.g. after a swap. */
   const pendingOpen = useRef<{ exerciseId: number } | { slotId: string } | null>(null);
@@ -345,13 +347,16 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   const autoSaveKey = `${workout.startedAt}:${current.slotId ?? current.exerciseId}:${loggedSetCount}`;
   const partners = supersetSlots(workout, current.slotId).filter((slot) => slot.id !== current.slotId)
     .map((slot) => exercises.find((exercise) => exercise.id === slot.exerciseId)?.name ?? "Exercise");
+  /** A stored set as flow mode shows it, e.g. "95 lb × 8" or "Bodyweight × 12". */
+  const flowSetText = (set: { weight: number; reps: number }) => isBodyweightLoadType(loadType) && set.weight === 0 ? `Bodyweight × ${set.reps}`
+    : `${loadType === "bodyweight_plus_load" ? "+" : ""}${formatFlowLoad(Number(formatWeightInput(set.weight, unitSystem)))} ${flowWeightCaption().replace(" added", "")} × ${set.reps}`;
   const lastTime = flowMode && recommendation?.latest?.sets.length
-    ? {
-      ago: timeAgo(recommendation.latest.date, workout.workoutDate),
-      sets: recommendation.latest.sets.map((set) => isBodyweightLoadType(loadType) && set.weight === 0 ? `Bodyweight × ${set.reps}`
-        : `${loadType === "bodyweight_plus_load" ? "+" : ""}${formatFlowLoad(Number(formatWeightInput(set.weight, unitSystem)))} ${flowWeightCaption().replace(" added", "")} × ${set.reps}`)
-    }
+    ? { ago: timeAgo(recommendation.latest.date, workout.workoutDate), sets: recommendation.latest.sets.map(flowSetText) }
     : null;
+  // Every earlier session of the open exercise, for the history sheet behind last time.
+  const history = useMemo(() => flowMode && historySheet && selectedExercise
+    ? exerciseHistory({ exerciseId: selectedExercise.id, sessions, sets, excludeSessionIds: activeWorkout.completedExercises.map((entry) => entry.sessionId).filter((id): id is number => Number.isSafeInteger(id)) })
+    : [], [flowMode, historySheet, selectedExercise?.id, sessions, sets, activeWorkout.completedExercises]);
   // Swapping offers the same muscle first, most recently trained first, with what you did then.
   const alternatives = useMemo(() => {
     if (!flowMode || !selectedExercise) return [];
@@ -835,6 +840,36 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     persist((active) => ({ ...active, rest: null }));
   }
 
+  /** The history sheet: every session of the open exercise, newest first, each with its sets and note. */
+  function historyList() {
+    if (!history.length) return <Body style={styles.planMeta}>No earlier sessions of this exercise yet.</Body>;
+    const loaded = !isBodyweightLoadType(loadType);
+    const best = (entry: (typeof history)[number]) => loaded
+      ? Math.max(0, ...entry.sets.filter((set) => !set.warmup && set.weight > 0 && set.reps > 0).map((set) => calculateEstimated1RM(set.weight, set.reps))) : 0;
+    const bests = history.map(best);
+    const top = Math.max(0, ...bests);
+    return <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
+      <Body style={styles.planMeta}>{`${history.length} ${history.length === 1 ? "session" : "sessions"}${loaded && top > 0 ? ` · best e1RM ${formatFlowLoad(Math.round(weightFromStorageUnit(top, unitSystem)))} ${unitSystem}` : ""}`}</Body>
+      {history.map((entry, index) => {
+        const machine = entry.machineProfileId ? machineProfiles.find((profile) => profile.id === entry.machineProfileId)?.label ?? null : null;
+        let working = 0;
+        const names = entry.sets.map((set) => set.warmup ? "Warm-up" : `Set ${++working}`);
+        return <View key={entry.sessionId} accessible style={styles.historyCard}
+          accessibilityLabel={`${formatWeekdayShort(entry.date)}, ${timeAgo(entry.date, workout.workoutDate)}${machine ? `, ${machine}` : ""}. ${entry.sets.map((set, setIndex) => `${names[setIndex]} ${flowSetText(set)}`).join(", ")}${entry.notes ? `. Note: ${entry.notes}` : ""}`}>
+          <View style={styles.summaryRow}>
+            <Body numberOfLines={1} style={[styles.altName, styles.flex]}>{formatWeekdayShort(entry.date)}</Body>
+            <Body style={styles.planMeta}>{[machine, bests[index] > 0 && bests[index] === top ? "Best" : null, shortAgo(entry.date, workout.workoutDate)].filter(Boolean).join(" · ")}</Body>
+          </View>
+          {entry.sets.map((set, setIndex) => <View key={setIndex} style={styles.historySet}>
+            <Body style={styles.planMeta}>{names[setIndex]}</Body>
+            <Body style={[styles.historySetValue, set.warmup && styles.historyWarmup]}>{flowSetText(set)}</Body>
+          </View>)}
+          {entry.notes ? <Body style={styles.historyNote}>{entry.notes}</Body> : null}
+        </View>;
+      })}
+    </ScrollView>;
+  }
+
   /** Flow mode: one full-screen step at a time (plan, set, rest), with nothing else of the app visible. */
   function focusView() {
     const exerciseName = selectedExercise?.name ?? "Exercise";
@@ -925,6 +960,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
           note={current.notes}
           onNote={() => setNoteOpen(true)}
           lastTime={lastTime}
+          onLastTimePress={() => setHistorySheet(true)}
           stepChoices={loadStepChoices(unitSystem)}
           onStepChange={saveLoadStep}
           machine={machineLoad ? { label: selectedMachineProfile?.label ?? "Pick machine", onPress: () => setMachineSheet(true) } : null}
@@ -1019,6 +1055,11 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
                 exerciseName={selectedExercise.name} unitSystem={unitSystem} lastLoad={lastMachineLoad}
                 onSelectProfile={(machineProfileId) => updateDraft({ machineProfileId })} onSaveProfile={saveMachineProfile} onDeleteProfile={deleteMachineProfile} /> : null}
             </ScrollView>
+          </BottomSheet>
+        </Modal>
+        <Modal visible={historySheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setHistorySheet(false)}>
+          <BottomSheet title="History" eyebrow={exerciseName} closeLabel="Done" onClose={() => setHistorySheet(false)}>
+            {historyList()}
           </BottomSheet>
         </Modal>
         <Modal visible={noteOpen} transparent animationType="none" statusBarTranslucent onRequestClose={() => setNoteOpen(false)}>
@@ -1599,6 +1640,11 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   altRow: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, paddingHorizontal: spacing.md },
   altRowBorder: { borderTopWidth: 1, borderTopColor: palette.border },
   altName: { color: palette.ink, fontSize: 15, fontWeight: "700", flexShrink: 1 },
+  historyCard: { borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt, padding: spacing.md, gap: spacing.xs },
+  historySet: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 24 },
+  historySetValue: { color: palette.ink, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  historyWarmup: { color: palette.muted },
+  historyNote: { color: palette.muted, fontSize: 13, lineHeight: 18, fontStyle: "italic", marginTop: spacing.xs },
   focusTitleText: { color: palette.ink, fontSize: 22, lineHeight: focusChrome.titleLine, fontWeight: "800", textAlign: "center", flexShrink: 1,
     ...iron({ ...ironType.title, lineHeight: ironFocusChrome.titleLine, textAlign: "left" as const }) },
   focusLink: { minHeight: 40, alignItems: "center", justifyContent: "center" },

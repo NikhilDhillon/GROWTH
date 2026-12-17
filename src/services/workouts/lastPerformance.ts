@@ -43,3 +43,39 @@ export function latestSession(input: { exerciseId: number; sessions: readonly Wo
     .sort((a, b) => a.set_number - b.set_number).map((set) => ({ weight: set.weight, reps: set.reps }));
   return { date: latest.date, sets };
 }
+
+export type HistorySession = {
+  sessionId: number;
+  date: string;
+  notes: string | null;
+  machineProfileId: string | null;
+  sets: Array<{ weight: number; reps: number; warmup: boolean }>;
+};
+
+/**
+ * Every saved session of an exercise, newest first, with its sets in order (warm-ups marked),
+ * in stored units. Sessions of the workout in progress are left out.
+ */
+export function exerciseHistory(input: { exerciseId: number; sessions: readonly WorkoutSession[]; sets: readonly WorkoutSet[]; excludeSessionIds?: readonly number[] }): HistorySession[] {
+  const excluded = new Set(input.excludeSessionIds ?? []);
+  const bySession = new Map<number, WorkoutSet[]>();
+  for (const set of input.sets) {
+    if (set.exercise_id !== input.exerciseId || excluded.has(set.session_id)) continue;
+    const list = bySession.get(set.session_id);
+    if (list) list.push(set);
+    else bySession.set(set.session_id, [set]);
+  }
+  const history: HistorySession[] = [];
+  for (const session of input.sessions) {
+    const sets = bySession.get(session.id);
+    if (!sets?.length) continue;
+    history.push({
+      sessionId: session.id,
+      date: session.workout_date,
+      notes: session.notes?.trim() || null,
+      machineProfileId: session.machine_profile_id ?? null,
+      sets: [...sets].sort((a, b) => a.set_number - b.set_number).map((set) => ({ weight: set.weight, reps: set.reps, warmup: Boolean(set.is_warmup) }))
+    });
+  }
+  return history.sort((a, b) => b.date.localeCompare(a.date) || b.sessionId - a.sessionId);
+}
