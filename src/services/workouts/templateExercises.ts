@@ -1,6 +1,7 @@
 import { splitMuscles } from "@/constants/trainingSplit";
 import type { WorkoutTemplate } from "@/domain/types";
-import type { ActiveWorkout, SplitMuscle, TemplateExercise, TemplateExercises } from "@/types";
+import type { ActiveWorkout, ExerciseTargets, SplitMuscle, TemplateExercise, TemplateExercises } from "@/types";
+import { normalizeExerciseTargets, sameExerciseTargets } from "./exerciseTargets";
 import { workoutSlotProgress } from "./workoutSlots";
 
 const maximumTemplateExercises = 20;
@@ -49,7 +50,8 @@ function normalizeExerciseList(value: unknown): TemplateExercise[] {
     const { exerciseId, machineProfileId } = item as Partial<TemplateExercise>;
     if (!Number.isSafeInteger(exerciseId) || Number(exerciseId) <= 0 || seen.has(Number(exerciseId))) return [];
     seen.add(Number(exerciseId));
-    return [{ exerciseId: Number(exerciseId), machineProfileId: typeof machineProfileId === "string" && machineProfileId ? machineProfileId : null }];
+    return [{ exerciseId: Number(exerciseId), machineProfileId: typeof machineProfileId === "string" && machineProfileId ? machineProfileId : null,
+      ...normalizeExerciseTargets(item) }];
   }).slice(0, maximumTemplateExercises);
 }
 
@@ -62,19 +64,41 @@ export function normalizeTemplateExercises(value: unknown): TemplateExercises {
   }, {});
 }
 
+/** The targets planned for an exercise: the first list that names it wins. */
+export function plannedExerciseTargets(exerciseId: number | null | undefined, ...lists: ReadonlyArray<readonly TemplateExercise[] | undefined>): ExerciseTargets {
+  if (!exerciseId) return {};
+  for (const list of lists) {
+    const entry = list?.find((item) => item.exerciseId === exerciseId);
+    if (entry) return normalizeExerciseTargets(entry);
+  }
+  return {};
+}
+
 /**
  * What the finished workout teaches its template: the exercises done, in the order
  * they were done, then any planned exercise left for another day. Removing an
- * exercise from today's plan removes it from the template.
+ * exercise from today's plan removes it from the template. Targets are planned, not
+ * learned: each exercise keeps the targets the earlier lists gave it.
  */
-export function learnedTemplateExercises(workout: ActiveWorkout): TemplateExercise[] {
+export function learnedTemplateExercises(workout: ActiveWorkout, ...previous: ReadonlyArray<readonly TemplateExercise[] | undefined>): TemplateExercise[] {
   const progress = workoutSlotProgress(workout);
   const done = workout.completedExercises.map((entry) => ({ exerciseId: entry.exerciseId, machineProfileId: entry.machineProfileId ?? null }));
   const remaining = progress.filter((item) => item.status !== "done").map((item) => ({ exerciseId: item.slot.exerciseId, machineProfileId: item.slot.machineProfileId ?? null }));
-  return normalizeExerciseList([...done, ...remaining]);
+  return normalizeExerciseList([...done, ...remaining].map((exercise) => ({ ...exercise, ...plannedExerciseTargets(exercise.exerciseId, ...previous) })));
+}
+
+/** Each list a finished workout rewrites, with the targets that list (then the day's planned list) gave each exercise. */
+export function learnedTemplateLists(workout: ActiveWorkout, stored: TemplateExercises): TemplateExercises {
+  const planned = plannedTemplateExercises(stored, workout.plannedMuscles, workout.templateId);
+  return templateExerciseKeys(workout).reduce<TemplateExercises>((lists, key) => {
+    const learned = learnedTemplateExercises(workout, stored[key], planned);
+    if (learned.length && !sameTemplateExercises(learned, stored[key] ?? [])) lists[key] = learned;
+    return lists;
+  }, {});
 }
 
 export function sameTemplateExercises(left: readonly TemplateExercise[], right: readonly TemplateExercise[]) {
   return left.length === right.length && left.every((exercise, index) =>
-    exercise.exerciseId === right[index].exerciseId && (exercise.machineProfileId ?? null) === (right[index].machineProfileId ?? null));
+    exercise.exerciseId === right[index].exerciseId && (exercise.machineProfileId ?? null) === (right[index].machineProfileId ?? null)
+    && sameExerciseTargets(exercise, right[index]));
 }

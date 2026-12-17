@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createActiveWorkout, emptyActiveExercise, normalizeActiveWorkout } from "@/constants/activeWorkout";
-import { learnedTemplateExercises, normalizeTemplateExercises, plannedTemplateExercises, templateExerciseKey, templateExerciseKeys, withTemplateExercises } from "@/services/workouts/templateExercises";
+import { learnedTemplateExercises, learnedTemplateLists, normalizeTemplateExercises, plannedExerciseTargets, plannedTemplateExercises, sameTemplateExercises, templateExerciseKey, templateExerciseKeys, withTemplateExercises } from "@/services/workouts/templateExercises";
 import { appendWorkoutSlot, moveWorkoutSlot, nextPendingSlot, pairWorkoutSlots, removeWorkoutSlot, slotForChosenExercise, slotsFromTemplate, supersetNext, supersetSlots, unlinkWorkoutSlot, workoutSlotProgress } from "@/services/workouts/workoutSlots";
 import type { ActiveWorkout, CompletedWorkoutExercise, WorkoutSlot } from "@/types";
 
@@ -172,5 +172,64 @@ describe("template exercises", () => {
     expect(normalizeTemplateExercises({ "Chest+Triceps": [{ exerciseId: 1 }, { exerciseId: 1 }, { exerciseId: -2 }, "x"], empty: [], "": [{ exerciseId: 3 }] }))
       .toEqual({ "Chest+Triceps": [{ exerciseId: 1, machineProfileId: null }] });
     expect(normalizeTemplateExercises([1, 2])).toEqual({});
+  });
+
+  it("keep each exercise's targets, and read old lists without them", () => {
+    const stored = { "day:sun": [
+      { exerciseId: bench, machineProfileId: null, sets: 4, repsMin: 5, repsMax: 8, restSeconds: 180, note: "start around 145–150 lb" },
+      { exerciseId: dip, machineProfileId: null, sets: 0, repsMax: 12, restSeconds: "90" },
+      { exerciseId: fly, machineProfileId: "cable-left" }
+    ] };
+    expect(normalizeTemplateExercises(stored)).toEqual({ "day:sun": [
+      { exerciseId: bench, machineProfileId: null, sets: 4, repsMin: 5, repsMax: 8, restSeconds: 180, note: "start around 145–150 lb" },
+      { exerciseId: dip, machineProfileId: null, repsMax: 12 },
+      { exerciseId: fly, machineProfileId: "cable-left" }
+    ] });
+    expect(JSON.parse(JSON.stringify(normalizeTemplateExercises(stored)))).toEqual(normalizeTemplateExercises(stored));
+  });
+
+  it("look up an exercise's targets in the first list that names it", () => {
+    const day = [{ exerciseId: bench, machineProfileId: null, sets: 4, restSeconds: 180 }];
+    const shared = [{ exerciseId: bench, machineProfileId: null, sets: 3 }, { exerciseId: dip, machineProfileId: null, sets: 2 }];
+    expect(plannedExerciseTargets(bench, day, shared)).toEqual({ sets: 4, restSeconds: 180 });
+    expect(plannedExerciseTargets(dip, day, shared)).toEqual({ sets: 2 });
+    expect(plannedExerciseTargets(fly, day, shared)).toEqual({});
+    expect(plannedExerciseTargets(null, day)).toEqual({});
+  });
+
+  it("count a changed target as a changed list", () => {
+    const list = [{ exerciseId: bench, machineProfileId: null, sets: 4 }];
+    expect(sameTemplateExercises(list, [{ exerciseId: bench, machineProfileId: null, sets: 4 }])).toBe(true);
+    expect(sameTemplateExercises(list, [{ exerciseId: bench, machineProfileId: null, sets: 3 }])).toBe(false);
+    expect(sameTemplateExercises(list, [{ exerciseId: bench, machineProfileId: null }])).toBe(false);
+  });
+
+  it("keep the planned targets when a finished workout rewrites the lists", () => {
+    const benchTargets = { sets: 4, repsMin: 5, repsMax: 8, restSeconds: 180, note: "start around 145–150 lb" };
+    const flyTargets = { sets: 2, repsMin: 12, repsMax: 15, restSeconds: 90 };
+    const sunday = [{ exerciseId: bench, machineProfileId: null, ...benchTargets }, { exerciseId: dip, machineProfileId: null }, { exerciseId: fly, machineProfileId: "cable-left", ...flyTargets }];
+    const muscleKey = templateExerciseKey(["Chest", "Triceps"]);
+    const stored = { "day:sun": sunday, [muscleKey]: [{ exerciseId: bench, machineProfileId: null, sets: 3 }] };
+    // Dip first, then bench on a new machine tag, a pushdown swapped in; fly left for another day.
+    const finished = { ...workout({ completedExercises: [done(dip, 11), done(bench, 10, "rack-2"), done(pushdown, 12)] }), templateId: "legacy-weekday:sun" };
+    expect(learnedTemplateExercises(finished, sunday)).toEqual([
+      { exerciseId: dip, machineProfileId: null },
+      { exerciseId: bench, machineProfileId: "rack-2", ...benchTargets },
+      { exerciseId: pushdown, machineProfileId: null },
+      { exerciseId: fly, machineProfileId: "cable-left", ...flyTargets }
+    ]);
+    const lists = learnedTemplateLists(finished, stored);
+    expect(Object.keys(lists).sort()).toEqual(["day:sun", muscleKey].sort());
+    expect(lists["day:sun"].find((item) => item.exerciseId === bench)).toMatchObject(benchTargets);
+    // The shared list keeps its own targets and borrows the day's for the rest.
+    expect(lists[muscleKey].find((item) => item.exerciseId === bench)).toEqual({ exerciseId: bench, machineProfileId: "rack-2", sets: 3 });
+    expect(lists[muscleKey].find((item) => item.exerciseId === fly)).toMatchObject(flyTargets);
+  });
+
+  it("rewrite nothing when the workout went as planned", () => {
+    const sunday = [{ exerciseId: bench, machineProfileId: null, sets: 4 }, { exerciseId: dip, machineProfileId: null }, { exerciseId: fly, machineProfileId: "cable-left", sets: 2 }];
+    const finished = { ...workout({ completedExercises: [done(bench, 10), done(dip, 11), done(fly, 12, "cable-left")] }), templateId: "legacy-weekday:sun" };
+    const muscleKey = templateExerciseKey(["Chest", "Triceps"]);
+    expect(learnedTemplateLists(finished, { "day:sun": sunday, [muscleKey]: sunday })).toEqual({});
   });
 });

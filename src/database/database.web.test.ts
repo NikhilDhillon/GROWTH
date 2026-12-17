@@ -339,7 +339,8 @@ describe("single browser storage commits", () => {
   });
 
   it("remembers template exercises across reloads, locally and in the cloud", async () => {
-    const remembered = { "Chest+Triceps": [{ exerciseId: 1, machineProfileId: null }, { exerciseId: 2, machineProfileId: "cable-left" }] };
+    const remembered = { "Chest+Triceps": [{ exerciseId: 1, machineProfileId: null }, { exerciseId: 2, machineProfileId: "cable-left" }],
+      "day:sun": [{ exerciseId: 1, machineProfileId: null, sets: 4, repsMin: 5, repsMax: 8, restSeconds: 180, note: "start around 145–150 lb" }] };
     await (await adapter()).saveTemplateExercises(remembered);
     expect((await (await adapter()).loadAllData()).templateExercises).toEqual(remembered);
 

@@ -20,15 +20,19 @@ const latPulldown: Omit<FlowLayoutInput, "width" | "height"> = {
   lastTimeRows: 3, hasNoteRow: true, hasGhost: true, weightText: "145", repsText: "9"
 };
 
-const scenarios: Record<string, { input: Omit<FlowLayoutInput, "width" | "height">; titleLines?: 1 | 2; superset?: boolean }> = {
+const scenarios: Record<string, { input: Omit<FlowLayoutInput, "width" | "height">; titleLines?: 1 | 2; superset?: boolean; targetLines?: number }> = {
   "lat pulldown": { input: latPulldown },
   "five sets last time, pills on two rows": { input: { ...latPulldown, lastTimeRows: 5, pillsHeight: 80 } },
   "fixing a logged set": { input: { ...latPulldown, editing: true } },
   "step choices open": { input: { ...latPulldown, stepsOpen: true } },
   "long name on two lines, in a superset": { input: latPulldown, titleLines: 2, superset: true },
   "heavy decimal load": { input: { ...latPulldown, weightText: "1102.5", repsText: "12" } },
-  // Step choices never show while fixing a set, so this is the most a screen can hold.
-  "everything at once": { input: { ...latPulldown, lastTimeRows: 6, pillsHeight: 80, editing: true, weightText: "1102.5", repsText: "12" }, titleLines: 2, superset: true },
+  // Step choices never show while fixing a set, so this is the most a screen can hold. A superset hides the target note.
+  "everything at once": { input: { ...latPulldown, lastTimeRows: 6, pillsHeight: 80, editing: true, weightText: "1102.5", repsText: "12" }, titleLines: 2, superset: true, targetLines: 1 },
+  "split day targets and a two-line note": { input: latPulldown, targetLines: 3 },
+  // The target note shows only outside a superset, and on one line while a set is being fixed.
+  "long name, targets and a two-line note": { input: { ...latPulldown, lastTimeRows: 6, pillsHeight: 80 }, titleLines: 2, targetLines: 3 },
+  "long name, targets and a one-line note, fixing a set": { input: { ...latPulldown, lastTimeRows: 6, pillsHeight: 80, editing: true, weightText: "1102.5", repsText: "12" }, titleLines: 2, targetLines: 2 },
   "first time, no last time": { input: { ...latPulldown, lastTimeRows: 0 } }
 };
 
@@ -40,7 +44,7 @@ describe("flow mode layout on phones", () => {
   for (const [deviceName, device] of Object.entries(devices)) {
     for (const [scenarioName, scenario] of Object.entries(scenarios)) {
       it(`${deviceName}: ${scenarioName} fits without overlap`, () => {
-        const viewport = flowLoggerViewport(device, { titleLines: scenario.titleLines, superset: scenario.superset });
+        const viewport = flowLoggerViewport(device, { titleLines: scenario.titleLines, superset: scenario.superset, targetLines: scenario.targetLines });
         const plan = planFlowLayout({ ...scenario.input, ...viewport });
 
         // Every block fits in the column, top to bottom, with the gaps between them.
@@ -186,6 +190,7 @@ describe("flow mode viewport", () => {
     expect(flowLoggerViewport(devices["iPhone 15 Pro"])).toEqual({ width: 361, height: 852 - 59 - 34 - 52 - 12 - (8 + 28 + 16) });
     expect(flowLoggerViewport(devices["iPhone 15 Pro"], { titleLines: 2, superset: true }).height)
       .toBe(flowLoggerViewport(devices["iPhone 15 Pro"]).height - 28 - 18);
+    expect(flowLoggerViewport(devices["iPhone 15 Pro"], { targetLines: 3 }).height).toBe(flowLoggerViewport(devices["iPhone 15 Pro"]).height - 3 * 18);
   });
 
   it("caps the content width on wide screens", () => {
@@ -197,21 +202,23 @@ describe("Iron flow layout on iPhones", () => {
   const iPhones = { "iPhone SE (3rd gen)": devices["iPhone SE (3rd gen)"], "iPhone 13 mini": devices["iPhone 13 mini"],
     "iPhone 15 Pro": devices["iPhone 15 Pro"], "iPhone 15 Pro Max": devices["iPhone 15 Pro Max"] };
   const bench: Omit<IronFlowLayoutInput, "width" | "height"> = { hasLastTime: true, hasNoteRow: true, hasGhost: true, hasNext: true, weightText: "215", repsText: "7" };
-  const ironScenarios: Record<string, { input: Omit<IronFlowLayoutInput, "width" | "height">; titleLines?: 1 | 2; superset?: boolean }> = {
+  const ironScenarios: Record<string, { input: Omit<IronFlowLayoutInput, "width" | "height">; titleLines?: 1 | 2; superset?: boolean; targetLines?: number }> = {
     "bench press": { input: bench },
     "pills on two rows": { input: { ...bench, pillsHeight: 80 } },
     "fixing a logged set": { input: { ...bench, editing: true } },
     "step choices open": { input: { ...bench, stepsOpen: true } },
     "heavy decimal load": { input: { ...bench, weightText: "1102.5", repsText: "12" } },
     // Iron's title shrinks to fit one line, so a superset line is the most the title takes.
-    "everything at once": { input: { ...bench, pillsHeight: 80, editing: true, weightText: "1102.5", repsText: "12" }, superset: true },
+    "everything at once": { input: { ...bench, pillsHeight: 80, editing: true, weightText: "1102.5", repsText: "12" }, superset: true, targetLines: 1 },
+    "split day targets and a two-line note": { input: bench, targetLines: 3 },
+    "targets and a one-line note, fixing a set": { input: { ...bench, pillsHeight: 80, editing: true, weightText: "1102.5", repsText: "12" }, targetLines: 2 },
     "last exercise, first time": { input: { ...bench, hasLastTime: false, hasNext: false } }
   };
 
   for (const [deviceName, device] of Object.entries(iPhones)) {
     for (const [scenarioName, scenario] of Object.entries(ironScenarios)) {
       it(`${deviceName}: ${scenarioName} fits without overlap`, () => {
-        const viewport = ironFlowLoggerViewport(device, { titleLines: scenario.titleLines, superset: scenario.superset });
+        const viewport = ironFlowLoggerViewport(device, { titleLines: scenario.titleLines, superset: scenario.superset, targetLines: scenario.targetLines });
         const plan = planIronFlowLayout({ ...scenario.input, ...viewport });
         expect(plan.fits).toBe(true);
         expect(plan.total).toBeLessThanOrEqual(viewport.height);

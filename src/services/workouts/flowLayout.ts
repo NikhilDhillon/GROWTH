@@ -44,7 +44,9 @@ export const focusChrome = {
   titleTop: 8,
   titleLine: 28,
   titleBottom: 16,
-  supersetLine: 18
+  supersetLine: 18,
+  /** A split day's targets under the title: the sets × reps · rest line, then up to two lines of note. */
+  targetLine: 18
 } as const;
 
 export type LastTimeMode = "full" | "compact" | "none";
@@ -196,10 +198,10 @@ export function ghostScale(naturalHeight: number, maxHeight?: number) {
 
 /** The height flow mode's logger gets on a phone, after safe areas, the bar and the exercise title. */
 export function flowLoggerViewport(screen: { width: number; height: number; insets: { top: number; bottom: number } },
-  options: { titleLines?: 1 | 2; superset?: boolean } = {}) {
+  options: { titleLines?: 1 | 2; superset?: boolean; targetLines?: number } = {}) {
   const width = Math.min(focusChrome.maxContentWidth, screen.width) - 2 * focusChrome.contentPaddingX;
   const title = focusChrome.titleTop + (options.titleLines ?? 1) * focusChrome.titleLine
-    + (options.superset ? focusChrome.supersetLine : 0) + focusChrome.titleBottom;
+    + (options.superset ? focusChrome.supersetLine : 0) + (options.targetLines ?? 0) * focusChrome.targetLine + focusChrome.titleBottom;
   const height = screen.height - screen.insets.top - screen.insets.bottom - focusChrome.bar - focusChrome.contentPaddingBottom - title;
   return { width, height };
 }
@@ -247,7 +249,8 @@ export const ironFocusChrome = {
   kicker: 16,
   titleLine: 42,
   titleBottom: 12,
-  supersetLine: 18
+  supersetLine: 18,
+  targetLine: 18
 } as const;
 
 export type IronFlowLayoutInput = Omit<FlowLayoutInput, "lastTimeRows"> & {
@@ -330,10 +333,11 @@ export function planIronFlowLayout(input: IronFlowLayoutInput): IronFlowLayout {
 
 /** The height Iron's logger gets: safe areas, the bar, and the kicker plus title come off. Iron titles shrink onto one line. */
 export function ironFlowLoggerViewport(screen: { width: number; height: number; insets: { top: number; bottom: number } },
-  options: { titleLines?: 1 | 2; superset?: boolean } = {}) {
+  options: { titleLines?: 1 | 2; superset?: boolean; targetLines?: number } = {}) {
   const c = ironFocusChrome;
   const width = Math.min(c.maxContentWidth, screen.width) - 2 * c.contentPaddingX;
-  const title = c.titleTop + c.kicker + (options.titleLines ?? 1) * c.titleLine + (options.superset ? c.supersetLine : 0) + c.titleBottom;
+  const title = c.titleTop + c.kicker + (options.titleLines ?? 1) * c.titleLine + (options.superset ? c.supersetLine : 0)
+    + (options.targetLines ?? 0) * c.targetLine + c.titleBottom;
   const height = screen.height - screen.insets.top - screen.insets.bottom - c.bar - c.contentPaddingBottom - title;
   return { width, height };
 }

@@ -236,8 +236,10 @@ export type LoggedSetDraft = {
   capturedValues?: string;
 };
 
-/** An exercise a template remembers, with the machine last used for it. */
-export type TemplateExercise = { exerciseId: number; machineProfileId: string | null };
+/** What a split day plans for one exercise: working sets, a rep range, the rest after each set and a coaching note. All optional. */
+export type ExerciseTargets = { sets?: number; repsMin?: number; repsMax?: number; restSeconds?: number; note?: string };
+/** An exercise a template remembers, with the machine last used for it and any targets planned for it. */
+export type TemplateExercise = { exerciseId: number; machineProfileId: string | null } & ExerciseTargets;
 /** Remembered exercise lists, keyed by the template's muscles (see templateExerciseKey). */
 export type TemplateExercises = Record<string, TemplateExercise[]>;
 

@@ -16,7 +16,7 @@ import { recordBodyCheckIn as recordStoredBodyCheckIn, deleteBodyCheckIn as dele
 import { BodyCheckInCaptureInput, prepareBodyCheckInWrite } from "@/services/body/bodyCheckInRecording";
 import { acceptFriendInvite as acceptStoredFriendInvite, createCustomExercise as createStoredCustomExercise, createFriendInvite as createStoredFriendInvite, deleteBodyMeasurementLog as deleteStoredBodyMeasurementLog, deleteBodyWeightLog as deleteStoredBodyWeightLog, deleteWorkoutSession, dismissRecoveredWorkoutDraft as dismissStoredRecoveredWorkoutDraft, importTrainingData as importStoredTrainingData, loadAllData, loadSocialData as loadStoredSocialData, loginUser, logoutUser, logWorkout, registerUser, removeFriend as removeStoredFriend, removeSplitSync as removeStoredSplitSync, requestPasswordReset, requestSplitSync as requestStoredSplitSync, respondSplitSync as respondStoredSplitSync, revokeFriendInvite as revokeStoredFriendInvite, saveActiveWorkout as saveStoredActiveWorkout, saveBodyMeasurementLog as saveStoredBodyMeasurementLog, saveBodyWeightLog as saveStoredBodyWeightLog, saveCompletedGuidedWorkouts as saveStoredCompletedGuidedWorkouts, saveMachineProfiles as saveStoredMachineProfiles, saveTemplateExercises as saveStoredTemplateExercises, setExerciseEnabled as setStoredExerciseEnabled, updateBodyMeasurementLog as updateStoredBodyMeasurementLog, updateBodyUnitPreferences as updateStoredBodyUnitPreferences, updateBodyWeightLog as updateStoredBodyWeightLog, updateConfigWeight, updateCurrentUserPassword, updateGuidedWorkoutPreferences as updateStoredGuidedWorkoutPreferences, updateTrainingSplit as updateStoredTrainingSplit, updateUnitSystem, updateWorkoutSession, updateWorkoutSessionMachineProfile } from "@/database/database";
 import { ImportResult, ParsedImportData } from "@/services/import/importService";
-import { ActiveWorkout, BodyMeasurementLog, BodyMeasurementValues, BodyPreferences, BodyWeightLog, CompletedGuidedWorkout, CustomExerciseInput, Exercise, ExerciseScorePoint, GuidedWorkoutPreferences, LoggedSetDraft, MachineProfile, MuscleScorePoint, MuscleStrengthConfig, SocialData, TemplateExercise, TemplateExercises, TrainingSplit, TrainingSplitDay, UnitSystem, User, WorkoutSession, WorkoutSet } from "@/types";
+import { ActiveWorkout, BodyMeasurementLog, BodyMeasurementValues, BodyPreferences, BodyWeightLog, CompletedGuidedWorkout, CustomExerciseInput, Exercise, ExerciseScorePoint, GuidedWorkoutPreferences, LoggedSetDraft, MachineProfile, MuscleScorePoint, MuscleStrengthConfig, SocialData, TemplateExercises, TrainingSplit, TrainingSplitDay, UnitSystem, User, WorkoutSession, WorkoutSet } from "@/types";
 import { assertCalendarDate } from "@/domain/calendar";
 import { parseObservedSets } from "@/domain/observations";
 import { bodyMeasurementValuesToStorage, bodyWeightLogsFromMeasurements, bodyWeightToStorage, defaultBodyUnitPreferences, hasBodyMeasurementData, normalizeBodyMeasurementValues } from "@/utils/bodyMeasurements";
@@ -100,7 +100,8 @@ type FitnessState = {
   updateActiveWorkout: (activeWorkout: ActiveWorkout) => Promise<void>;
   finishActiveWorkout: (summary?: CompletedGuidedWorkout) => Promise<void>;
   saveGuidedWorkoutPreferences: (preferences: GuidedWorkoutPreferences) => Promise<void>;
-  saveTemplateExercises: (keys: readonly string[], exercises: TemplateExercise[]) => Promise<void>;
+  /** Replaces the named lists; an empty list removes its key. */
+  saveTemplateExercises: (lists: TemplateExercises) => Promise<void>;
   saveMachineProfile: (profile: MachineProfileDraft) => Promise<MachineProfile>;
   deleteMachineProfile: (profileId: string) => Promise<void>;
   setConfigWeight: (id: number, weightFactor: number) => Promise<void>;
@@ -643,10 +644,10 @@ export const useFitnessStore = create<FitnessState>((set, get) => ({
     const guidedWorkoutPreferences = await updateStoredGuidedWorkoutPreferences(preferences);
     set({ guidedWorkoutPreferences });
   },
-  saveTemplateExercises: async (keys, exercises) => {
+  saveTemplateExercises: async (lists) => {
     const previous = get().templateExercises;
     const next = { ...previous };
-    for (const key of keys) {
+    for (const [key, exercises] of Object.entries(lists)) {
       if (exercises.length) next[key] = exercises;
       else delete next[key];
     }

@@ -39,7 +39,8 @@ import { flowLoadStep, loadStepChoices, loadStepKey } from "@/services/workouts/
 import { exerciseHistory, latestSession, shortAgo, timeAgo } from "@/services/workouts/lastPerformance";
 import { clearRestAlert, primeRestAlerts, showRestAlert } from "@/services/workouts/restAlerts";
 import { releaseWorkoutActivity, showWorkoutActivity, type WorkoutActivityState } from "@/services/workouts/workoutActivity";
-import { learnedTemplateExercises, sameTemplateExercises, templateExerciseKeys } from "@/services/workouts/templateExercises";
+import { learnedTemplateLists, plannedExerciseTargets, plannedTemplateExercises } from "@/services/workouts/templateExercises";
+import { exerciseTargetSummary, withTargetSetCount } from "@/services/workouts/exerciseTargets";
 import { appendWorkoutSlot, moveWorkoutSlot, pairWorkoutSlots, removeWorkoutSlot, slotForChosenExercise, supersetNext, supersetSlots, unlinkWorkoutSlot, workoutSlotProgress } from "@/services/workouts/workoutSlots";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { ActiveWorkout, ActiveWorkoutExerciseDraft, CompletedGuidedWorkout, Exercise, LoggedSetDraft, MachineProfile, UnitSystem, WorkoutRest, WorkoutSession, WorkoutSet, WorkoutSlot } from "@/types";
@@ -162,6 +163,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   const finishActiveWorkout = useFitnessStore((state) => state.finishActiveWorkout);
   const activeWorkoutFinalizing = useFitnessStore((state) => state.activeWorkoutFinalizing);
   const saveTemplateExercises = useFitnessStore((state) => state.saveTemplateExercises);
+  const templateExercises = useFitnessStore((state) => state.templateExercises);
   const createCustomExercise = useFitnessStore((state) => state.createCustomExercise);
   const saveGuidedWorkoutPreferences = useFitnessStore((state) => state.saveGuidedWorkoutPreferences);
   const deleteWorkoutLog = useFitnessStore((state) => state.deleteWorkoutLog);
@@ -625,11 +627,9 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
 
   /** The template learns today's exercises and order. The workout itself is already saved, so this cannot fail it. */
   async function rememberTemplateExercises(finished: ActiveWorkout) {
-    const learned = learnedTemplateExercises(finished);
-    const stored = useFitnessStore.getState().templateExercises ?? {};
-    const keys = templateExerciseKeys(finished).filter((key) => !sameTemplateExercises(learned, stored[key] ?? []));
-    if (!keys.length || !learned.length) return;
-    try { await saveTemplateExercises(keys, learned); }
+    const lists = learnedTemplateLists(finished, useFitnessStore.getState().templateExercises ?? {});
+    if (!Object.keys(lists).length) return;
+    try { await saveTemplateExercises(lists); }
     catch { useFitnessStore.setState({ operationNotice: "Workout saved. Its exercise list could not be remembered for next time." }); }
   }
 
@@ -652,9 +652,14 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
         return plannedSuggestion({ ...set, weight: load });
       });
       const sets = last ? logged.filter(isLoggedSet) : logged;
-      const restPeriod: WorkoutRest = { startedAt: at, seconds: guidedWorkoutPreferences.restSeconds, exerciseId: draft.exerciseId, setIndex: row };
+      const restPeriod: WorkoutRest = { startedAt: at, seconds: targetsFor(active, draft.exerciseId).restSeconds ?? guidedWorkoutPreferences.restSeconds, exerciseId: draft.exerciseId, setIndex: row };
       return afterFlowSet({ ...active, currentExercise: withPrescription(active, { ...draft, sets, requestUnit: draft.requestUnit ?? unitSystem }) }, restPeriod);
     });
+  }
+
+  /** What today's split day plans for an exercise: sets, reps, rest and a note, any of which may be missing. */
+  function targetsFor(active: Pick<ActiveWorkout, "plannedMuscles" | "templateId">, exerciseId: number | null | undefined) {
+    return plannedExerciseTargets(exerciseId, plannedTemplateExercises(templateExercises ?? {}, active.plannedMuscles, active.templateId));
   }
 
   /** Whether a slot's exercise still has sets to do: the open one, a set-aside one, or one not started. */
@@ -873,6 +878,8 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   /** Flow mode: one full-screen step at a time (plan, set, rest), with nothing else of the app visible. */
   function focusView() {
     const exerciseName = selectedExercise?.name ?? "Exercise";
+    const currentTargets = targetsFor(workout, selectedExercise?.id);
+    const targetLine = exerciseTargetSummary(currentTargets);
     const savedCount = activeWorkout.completedExercises.length;
     const parkedLogged = (activeWorkout.parkedExercises ?? []).some((draft) => hasLoggedSets(draft.sets));
     const anythingDone = savedCount > 0 || loggedSetCount > 0 || parkedLogged;
@@ -930,6 +937,9 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
             <ChevronDown size={18} color={palette.muted} />
           </View>
           {partners.length ? <Body numberOfLines={1} style={styles.focusSuperset}>Superset with {partners.join(" and ")}</Body> : null}
+          {targetLine ? <Body numberOfLines={1} style={styles.focusTarget}>{targetLine}</Body> : null}
+          {/* The flow budget (flowLayout.ts) has room for the note only outside a superset, on one line while a set is being fixed. */}
+          {currentTargets.note && !partners.length ? <Body numberOfLines={editing !== null ? 1 : 2} style={styles.focusTargetNote}>{currentTargets.note}</Body> : null}
         </Pressable>
         {current.sets.length ? <FlowSetLogger
           fill
@@ -1377,8 +1387,8 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
       machineProfileId,
       requestId: undefined,
       notes: "",
-      // Prefilled rows are suggestions until performed; flow mode logs over them.
-      sets: exercise ? buildUnconfirmedGuidedSets({
+      // Prefilled rows are suggestions until performed; flow mode logs over them. A planned set count sets how many.
+      sets: exercise ? withTargetSetCount(buildUnconfirmedGuidedSets({
         exercise,
         preferences: guidedWorkoutPreferences,
         sessions,
@@ -1387,7 +1397,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
         machineProfileId: isMachineLoadType(nextLoadType) ? machineProfileId : null,
         machineScoped: isMachineLoadType(nextLoadType),
         unitSystem
-      }).map(plannedSuggestion) : current.sets,
+      }).map(plannedSuggestion), targetsFor(workout, exerciseId).sets) : current.sets,
       barWeight: "45",
       plateCounts: createEmptyPlateCounts()
     };
@@ -1629,6 +1639,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   focusTitleGrouped: { marginBottom: spacing.md },
   focusTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, maxWidth: "100%", ...iron({ justifyContent: "flex-start" }) },
   focusSuperset: { color: palette.muted, fontSize: 13, fontWeight: "700", marginTop: 2 },
+  focusTarget: { color: palette.ink, fontSize: 13, lineHeight: focusChrome.targetLine, fontWeight: "700" },
+  focusTargetNote: { color: palette.muted, fontSize: 13, lineHeight: focusChrome.targetLine, textAlign: isIron ? "left" : "center" },
   swapCard: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 12, padding: spacing.md, gap: spacing.sm },
   swapText: { color: palette.ink, fontSize: 13, lineHeight: 18 },
   segment: { flexDirection: "row", borderRadius: isIron ? ironMetrics.radius : 10, borderWidth: 1, borderColor: palette.border, overflow: "hidden" },
