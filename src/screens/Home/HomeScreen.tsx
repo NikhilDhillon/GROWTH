@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { Check, ChevronRight, Dumbbell, Pencil, Play, Timer, TrendingUp } from "lucide-react-native";
+import { Check, ChevronRight, Dumbbell, Pencil, Play, Timer } from "lucide-react-native";
 
 import { SheetModal } from "@/components/SheetModal";
 import { BottomSheet } from "@/components/BottomSheet";
@@ -33,15 +33,11 @@ import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 import { formatElapsedWorkoutTime } from "@/utils/workout";
 import { keyboardDismissProps } from "@/utils/keyboard";
-import { buildGuidedRecommendation } from "@/services/guidedWorkout/guidedWorkoutService";
-import { estimatedMinutes, sinceLastWeek, weekSegments } from "@/screens/Home/ironHomeData";
+import { weekSegments } from "@/screens/Home/ironHomeData";
 import { GroupedList, ListRow, SectionHeader } from "@/components/GroupedList";
 import { isLoggedSet } from "@/services/workouts/setCapture";
-import { todaySentence } from "@/services/strength/answers";
-import { getExerciseLoadType, isBodyweightLoadType } from "@/constants/exercises";
-import { formatWeekdayShort } from "@/utils/date";
 import { todayIso } from "@/utils/date";
-import { formatBodyWeight, formatWeightInput, weightFromStorageUnit } from "@/utils/units";
+import { formatBodyWeight } from "@/utils/units";
 import { iron, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
 import { finishedWorkoutTitle, workoutTitle } from "@/utils/workoutTitle";
 
@@ -110,11 +106,8 @@ export function HomeScreen() {
   const [clock, setClock] = useState(Date.now());
   const sessions = useFitnessStore((state) => state.sessions) ?? [];
   const sets = useFitnessStore((state) => state.sets) ?? [];
-  const unitSystem = useFitnessStore((state) => state.unitSystem) ?? "lb";
-  const guidedWorkoutPreferences = useFitnessStore((state) => state.guidedWorkoutPreferences);
   const bodyLogs = useFitnessStore((state) => state.bodyMeasurementLogs) ?? [];
   const bodyUnits = useFitnessStore((state) => state.bodyUnitPreferences);
-  const exercisePoints = useFitnessStore((state) => state.exercisePoints) ?? [];
 
   // Phones: a workout already running when the app opens goes straight to the logger.
   useEffect(() => {
@@ -232,21 +225,6 @@ export function HomeScreen() {
     const todayDate = todayIso();
     const focusDay = isRestDay || !today?.muscles.length ? nextDay : today;
     const focusMuscles = focusDay?.muscles ?? [];
-    const focusTemplateId = focusDay ? `legacy-weekday:${focusDay.key}` : undefined;
-    const focusPlan = focusMuscles.length ? plannedExercises(focusMuscles, focusTemplateId) : [];
-    const firstExercise = focusPlan[0] ? exercises.find((exercise) => exercise.id === focusPlan[0].exerciseId) : undefined;
-    const recommendation = firstExercise && !activeWorkout ? buildGuidedRecommendation({ exercise: firstExercise, preferences: guidedWorkoutPreferences, sessions, sets, workoutDate: todayDate, draftWarmups: [false, false, false] }) : null;
-    const target = recommendation?.targets.find((item) => item.priorWeight !== undefined && item.targetReps !== undefined && !item.increaseWeight);
-    const display = (value: number) => Number(formatWeightInput(value, unitSystem));
-    const lastSet = recommendation?.latest?.sets[0];
-    const bodyweight = firstExercise ? isBodyweightLoadType(getExerciseLoadType(firstExercise)) : false;
-    const sentence = activeWorkout ? null : firstExercise ? todaySentence({
-      exerciseName: firstExercise.name, bodyweight,
-      target: target ? { weight: display(target.priorWeight!), reps: target.targetReps! } : null,
-      last: lastSet ? { weight: display(lastSet.weight), reps: lastSet.reps } : null
-    }) : null;
-    const plannedSets = focusPlan.reduce((total, item) => total + (item.sets ?? 3), 0);
-    const footnote = focusPlan.length ? [`${focusPlan.length} ${focusPlan.length === 1 ? "exercise" : "exercises"}`, `about ${estimatedMinutes(plannedSets)} min`].join(" · ") : null;
     const hasSplit = splitDays.some((day) => day.muscles.length);
     // Today's finished workout, or today's quick entries: the day is done, so nothing asks to start it again.
     const finished = completedWorkouts.filter((workout) => workout.workoutDate === todayDate && workout.completedExercises.length)
@@ -255,7 +233,6 @@ export function HomeScreen() {
     const todaySessionIds = new Set(todaySessions.map((session) => session.id));
     const todaySets = sets.filter((set) => todaySessionIds.has(set.session_id) && !set.is_warmup);
     const state = activeWorkout ? "active" : todaySessions.length ? "done" : !hasSplit ? "open" : isRestDay ? "rest" : "planned";
-    const plannedNames = focusPlan.map((item) => exercises.find((exercise) => exercise.id === item.exerciseId)?.name).filter((name): name is string => Boolean(name));
     const nextText = nextDay ? `${nextDay.muscles.join(" / ")} on ${dayName(nextDay.key)}` : null;
     const activeLift = activeWorkout ? exercises.find((exercise) => exercise.id === activeWorkout.currentExercise.exerciseId)?.name ?? null : null;
     const activeSets = activeWorkout ? [...activeWorkout.completedExercises, activeWorkout.currentExercise, ...activeWorkout.parkedExercises ?? []]
@@ -272,7 +249,6 @@ export function HomeScreen() {
       : state === "open" ? "Start with an empty workout and add exercises as you go." : null;
     const trainedDates = new Set(sessions.map((session) => session.workout_date));
     const week = weekSegments(splitDays, trainedDates, todayDate);
-    const highlights = sinceLastWeek(exercisePoints, todayDate);
     const weighIn = bodyLogs.filter((log) => log.weight != null && log.logged_date <= todayDate).sort((a, b) => b.logged_date.localeCompare(a.logged_date))[0];
     const weighInText = weighIn?.weight == null ? "No weigh-in yet"
       : `${formatBodyWeight(weighIn.weight, bodyUnits?.weight ?? "lb")} ${weighIn.logged_date === todayDate ? "today" : `on ${formatCompactDate(weighIn.logged_date)}`}`;
@@ -338,10 +314,7 @@ export function HomeScreen() {
           <Body style={[styles.cardOverline, state === "active" && styles.cardOverlineLive]}>{overline}</Body>
           <Body accessibilityRole="header" numberOfLines={2} style={styles.cardTitle}>{sessionName}</Body>
           {stateText ? <Body style={styles.coach}>{stateText}</Body> : null}
-          {state === "planned" && sentence ? <Body style={styles.coach}>{sentence}</Body> : null}
-          {state === "planned" && plannedNames.length > 1 ? <Body numberOfLines={3} style={styles.ironDetail}>{plannedNames.join(", ")}</Body> : null}
-          {state === "planned" ? <Body style={styles.ironDetail}>{footnote || "You'll pick your exercises when you start. GROWTH keeps the list for next time."}</Body> : null}
-          <View style={styles.ironActions}>
+          <View style={[styles.ironActions, !stateText && styles.actionsAfterTitle]}>
             {state === "active" ? <ResumeButton startedAt={activeWorkout!.startedAt} disabled={isStarting} loading={isStarting} onPress={openWorkout} />
               : state === "planned" ? <Button label="Start Workout" icon={Play} variant="primary" size="lg" fullWidth disabled={isStarting} loading={isStarting} onPress={openWorkout} />
               : state === "open" ? <Button label="Start a workout" icon={Play} variant="primary" size="lg" fullWidth disabled={isStarting} loading={isStarting} onPress={startEmptyWorkout} />
@@ -370,18 +343,6 @@ export function HomeScreen() {
           <View style={[styles.weekKeyDot, styles.weekTrained]} /><Body style={styles.ironDetail}>Trained</Body>
           <View style={[styles.weekKeyDot, styles.weekPlanned]} /><Body style={styles.ironDetail}>Planned</Body>
         </View> : null}
-        {highlights.length ? <>
-          <SectionHeader title="Recent wins" />
-          <GroupedList>
-            {highlights.map((item) => (
-              <ListRow key={item.exerciseId} title={item.name}
-                subtitle={`${item.kind === "new_best" ? "New record" : "Better than your recent sessions"} · ${item.date === todayDate ? "today" : formatWeekdayShort(item.date)}`}
-                value={item.kind === "new_best" ? `${Math.round(weightFromStorageUnit(item.e1RM, unitSystem))} ${unitSystem} est. max` : null} valueTone="ink"
-                leading={item.kind === "new_best" ? <PlateGlyph size={20} /> : <TrendingUp size={20} color={palette.accent} strokeWidth={2.4} />}
-                onPress={() => navigation.navigate("ProgressDetail", { tab: "strength", exerciseId: item.exerciseId } as never)} />
-            ))}
-          </GroupedList>
-        </> : null}
         <SectionHeader title="Body and food" />
         <GroupedList>
           <ListRow title="Bodyweight" subtitle={weighInText}
@@ -580,6 +541,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   sheetOverline: { color: palette.muted, ...hybridType.callout, fontWeight: "600", paddingHorizontal: 4, marginTop: spacing.sm },
   ironDetail: { color: palette.muted, ...hybridType.footnote },
   ironActions: { gap: spacing.xs },
+  actionsAfterTitle: { marginTop: spacing.sm },
   ironError: { color: palette.danger, ...hybridType.footnote },
   ironWeek: { gap: spacing.sm },
   ironWeekBar: { flexDirection: "row", gap: 4 },

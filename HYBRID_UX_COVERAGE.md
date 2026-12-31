@@ -59,13 +59,13 @@ Every Hybrid surface on iOS and Android, reconciled against the code. Classic an
 
 | # | Surface | Entry | Source | Goal | Friction found | Decision | Status | States checked | Evidence |
 |---|---|---|---|---|---|---|---|---|---|
-| T1 | Planned training day | Today | `Home/HomeScreen.tsx` | What am I doing today? | No exercise preview, vague "Choose another" | Exercise preview with targets | IVT | light, dark, compact, large text | Start in 1 tap |
+| T1 | Planned training day | Today | `Home/HomeScreen.tsx` | What am I doing today? | No exercise preview, vague "Choose another" | Only the workout and its buttons; the exercise list and targets were removed 2026-12-31 | IVT | light, dark, compact, large text | Start in 1 tap |
 | T2 | Workout in progress | Today | `Home/HomeScreen.tsx` | Resume | Only a name and a clock | Current lift and sets done | IVT | light, dark | – |
 | T3 | Training completed today | Today | `Home/HomeScreen.tsx` | See that it is done, what is next | Missing: offered the same workout again | New Done today state | IVT | light, dark | Totals follow deletions |
 | T4 | Rest day | Today | `Home/HomeScreen.tsx` | Know it is a rest day | Showed the next session as if due | Says Rest day, next session below | IV | light | Edited copy of the test data |
 | T5 | No split yet | Today | `Home/HomeScreen.tsx` | Start anyway | "Your session" | Start empty, or set up a split | IVT | light, compact phone | – |
 | T6 | Week strip | Today | `Home/HomeScreen.tsx` | See the week | Planned and rest days look alike | Planned days outlined, legend spoken | IV | trained, planned, rest, empty | – |
-| T7 | Recent wins | Today | `Home/HomeScreen.tsx` | See what improved | "e1RM", glyph plus trophy | Plain wording, one mark | IVT | light, dark | Opens the lift |
+| T7 | Recent wins | Today | `Home/HomeScreen.tsx` | See what improved | "e1RM", glyph plus trophy | Removed 2026-12-31 | – | – | – |
 | T8 | Body and nutrition rows | Today | `Home/HomeScreen.tsx, NutritionRow.tsx` | Quick weigh-in or food | Check-in target 32 pt | 44 pt targets | IV | weighed in, not yet, large text | – |
 | T9 | Start a workout sheet | Choose a different workout | `Home/HomeScreen.tsx` | Pick another session | Good | Keep, tidy labels | KVT | with a split, without, large text | – |
 | T10 | Split editor sheet | Edit split | `Home/SplitEditorSheet.tsx` | Plan the week | "in Social", 36 pt chips | Friends wording, 44 pt chips | IVT | light, compact phone | Suggested week, today's chips. Its last spacing fix was not photographed |
