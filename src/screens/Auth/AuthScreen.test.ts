@@ -27,6 +27,7 @@ vi.mock("react-native", () => ({ useColorScheme: () => "light",
   Platform: { OS: "web" }, StyleSheet: { create: (styles: unknown) => styles }
 }));
 vi.mock("lucide-react-native", () => ({ KeyRound: "KeyRound", LogIn: "LogIn", UserPlus: "UserPlus" }));
+vi.mock("@/screens/Auth/HybridAuth", () => ({ HybridAuth: "HybridAuth" }));
 vi.mock("@/components/LogoMark", () => ({ LogoMark: "LogoMark" }));
 vi.mock("@/components/Panel", () => ({ Panel: "Panel" }));
 vi.mock("@/components/Screen", () => ({ Screen: "Screen" }));

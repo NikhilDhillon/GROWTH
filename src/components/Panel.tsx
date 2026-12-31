@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { StyleSheet, View, ViewStyle } from "react-native";
 
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron } from "@/utils/ironTheme";
+import { hybridMetrics, iron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 
 export function Panel({ children, style }: { children: ReactNode; style?: ViewStyle }) {
@@ -18,7 +18,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderRadius: 18,
     padding: spacing.lg,
     gap: spacing.md,
-    // Iron draws sections with hairlines instead of cards.
-    ...iron({ backgroundColor: "transparent", borderWidth: 0, borderTopWidth: 1, borderRadius: 0, paddingHorizontal: 0 })
+    // Hybrid: the same inset card as every grouped list.
+    ...iron({ borderWidth: 0, borderRadius: hybridMetrics.radius })
   }
 }));

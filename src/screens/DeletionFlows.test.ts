@@ -42,6 +42,9 @@ vi.mock("lucide-react-native", () => ({ Check: "Check", ChevronDown: "ChevronDow
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: actions.navigate }) }));
 vi.mock("@/components/DatePickerField", () => ({ DatePickerField: "DatePickerField" }));
 vi.mock("@/components/LineGraph", () => ({ LineGraph: "LineGraph" }));
+// The phone pages have their own components; these tests cover the website and Classic.
+vi.mock("@/screens/Logs/HybridHistory", () => ({ HybridHistoryScreen: "HybridHistoryScreen" }));
+vi.mock("@/screens/Progress/HybridBody", () => ({ HybridBodyweightScreen: "HybridBodyweightScreen" }));
 vi.mock("@/screens/BodyMeasurements/TapeOverview", () => ({ TapeOverview: "TapeOverview" }));
 vi.mock("@/components/BottomSheet", () => ({ BottomSheet: "BottomSheet" }));
 vi.mock("@/components/RangeSlider", () => ({ RangeSlider: "RangeSlider" }));

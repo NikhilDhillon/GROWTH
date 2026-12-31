@@ -20,6 +20,11 @@ import { hashPassword, normalizeEmail } from "@/utils/password";
 import { emptyImportResult, hasImportedWorkoutReceipt, importedBodyCheckIns, TrainingImportInput } from "./importPersistence";
 import { createRequestId } from "@/utils/requestId";
 
+/** The SQLite fallback never talks to Supabase; feature modules use their local preview path. */
+export function cloudClient(): null {
+  return null;
+}
+
 type Database = SQLite.SQLiteDatabase;
 
 let databasePromise: Promise<Database> | null = null;

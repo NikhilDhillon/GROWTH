@@ -1,10 +1,10 @@
 import { useColorScheme } from "react-native";
 import { darkPalette, lightPalette, ThemePalette } from "@/utils/theme";
-import { ironDarkPalette, ironLightPalette, isIron } from "@/utils/ironTheme";
+import { hybridDarkPalette, hybridLightPalette, isIron } from "@/utils/ironTheme";
 
-// The phone apps get the Iron palettes; web keeps theme.ts exactly as it is.
-const LIGHT = isIron ? ironLightPalette : lightPalette;
-const DARK = isIron ? ironDarkPalette : darkPalette;
+// The phone apps get the Hybrid palettes (Ember light, Blaze dark); web keeps theme.ts exactly as it is.
+const LIGHT = isIron ? hybridLightPalette : lightPalette;
+const DARK = isIron ? hybridDarkPalette : darkPalette;
 
 export function useThemePalette(): ThemePalette {
   return useColorScheme() === "dark" ? DARK : LIGHT;

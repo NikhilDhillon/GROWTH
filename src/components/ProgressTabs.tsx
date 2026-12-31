@@ -2,15 +2,16 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { Body } from "@/components/Text";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironType } from "@/utils/ironTheme";
+import { iron, hybridType } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 
-export type ProgressTab = "overview" | "strength" | "body" | "bulk";
+export type ProgressTab = "overview" | "strength" | "body" | "bulk" | "nutrition";
 
 const tabs: Array<{ key: ProgressTab; label: string }> = [
   { key: "strength", label: "Strength" },
-  { key: "body", label: "Body" }
+  { key: "body", label: "Body" },
+  { key: "nutrition", label: "Nutrition" }
 ];
 
 export function ProgressTabs({ value, onChange }: { value: ProgressTab; onChange: (tab: ProgressTab) => void }) {
@@ -62,7 +63,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   text: {
     color: palette.ink,
     fontWeight: "900",
-    ...iron({ ...ironType.label, fontSize: 16, lineHeight: 20, color: palette.muted })
+    ...iron({ ...hybridType.label, fontSize: 16, lineHeight: 20, color: palette.muted })
   },
   textActive: {
     color: palette.onAction,

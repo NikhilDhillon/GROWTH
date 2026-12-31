@@ -91,6 +91,15 @@ export function normalizeTrainingSplit(value: unknown): TrainingSplit {
 }
 
 /**
+ * Whether the person chose this week. The built-in split loads for every new account, so until it
+ * is saved, edited or trained from, phones offer it as a suggestion instead of announcing it.
+ */
+export function splitWasChosen(split: TrainingSplit, workoutLabels: readonly (string | null | undefined)[]) {
+  if (split.updated_at || !sameTrainingSplitDays(split.days, createDefaultTrainingSplit().days)) return true;
+  return workoutLabels.some((label) => dayTemplate.some((day) => day.label === label?.trim()));
+}
+
+/**
  * A saved split identical to the previous built-in default was never customised,
  * so it follows the current default. Any edited split is returned unchanged.
  * Applied when loading only; explicit writes keep exactly what was saved.

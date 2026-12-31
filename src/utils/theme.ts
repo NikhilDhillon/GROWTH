@@ -5,6 +5,8 @@ export const lightPalette = {
   surfaceAlt: "#f7f7f8",
   ink: "#0d0d0d",
   muted: "#616161",
+  /** Faint marks: a previous-period line, an empty plate bar. */
+  tertiary: "#9a9a9a",
   border: "#e5e5e5",
   accent: "#171717",
   accentSoft: "#ececec",
@@ -21,7 +23,9 @@ export const lightPalette = {
   steady: "#8e8e93",
   muscle: "#e4e4e6",
   muscleHair: "#c9c9cc",
-  muscleEdge: "#b5b5b8"
+  muscleEdge: "#b5b5b8",
+  /** The floating tab bar's translucent fill. */
+  tabBar: "rgba(255, 255, 255, 0.86)"
 };
 export type ThemePalette = typeof lightPalette;
 export const darkPalette: ThemePalette = {
@@ -30,6 +34,7 @@ export const darkPalette: ThemePalette = {
   surfaceAlt: "#3a3a3a",
   ink: "#ececec",
   muted: "#b4b4b4",
+  tertiary: "#8a8a8a",
   border: "#474747",
   accent: "#ececec",
   accentSoft: "#383838",
@@ -45,7 +50,8 @@ export const darkPalette: ThemePalette = {
   steady: "#c4c4c9",
   muscle: "#4a4a4c",
   muscleHair: "#3b3b3d",
-  muscleEdge: "#1f1f20"
+  muscleEdge: "#1f1f20",
+  tabBar: "rgba(47, 47, 47, 0.86)"
 };
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };

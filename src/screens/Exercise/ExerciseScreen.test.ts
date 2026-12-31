@@ -18,6 +18,7 @@ vi.mock("react-native", () => ({
   StyleSheet: { create: (styles: unknown) => styles }
 }));
 vi.mock("lucide-react-native", () => ({ Search: "Search" }));
+vi.mock("@/screens/Exercise/HybridExercises", () => ({ HybridExercises: "HybridExercises" }));
 vi.mock("@/components/Panel", () => ({ Panel: "Panel" }));
 vi.mock("@/components/Screen", () => ({ Screen: "Screen" }));
 vi.mock("@/components/Text", () => ({ Body: "Body", Label: "Label", SectionTitle: "SectionTitle", Title: "Title" }));

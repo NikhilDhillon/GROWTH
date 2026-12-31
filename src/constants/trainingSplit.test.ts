@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createDefaultTrainingSplit, normalizeTrainingSplit, sameTrainingSplitDays, setSplitDayMuscles, toggleSplitDayMuscle, upgradeUncustomisedTrainingSplit } from "@/constants/trainingSplit";
+import { createDefaultTrainingSplit, normalizeTrainingSplit, sameTrainingSplitDays, setSplitDayMuscles, toggleSplitDayMuscle, upgradeUncustomisedTrainingSplit, splitWasChosen } from "@/constants/trainingSplit";
 
 const previousDefault = [
   { key: "mon", label: "Mon", muscles: ["Chest", "Triceps"] },
@@ -61,5 +61,18 @@ describe("editing a training split", () => {
     const reordered = days().map((day) => ({ ...day, muscles: [...day.muscles].reverse() }));
     expect(sameTrainingSplitDays(days(), reordered)).toBe(true);
     expect(sameTrainingSplitDays(days(), toggleSplitDayMuscle(days(), "sat", "Abs"))).toBe(false);
+  });
+});
+
+describe("splitWasChosen", () => {
+  const builtIn = createDefaultTrainingSplit();
+  it("treats the untouched built-in week as a suggestion", () => {
+    expect(splitWasChosen(builtIn, [])).toBe(false);
+    expect(splitWasChosen(builtIn, ["Empty workout", null, undefined])).toBe(false);
+  });
+  it("is the person's once saved, edited or trained from", () => {
+    expect(splitWasChosen({ ...builtIn, updated_at: "2026-12-01T00:00:00Z" }, [])).toBe(true);
+    expect(splitWasChosen({ ...builtIn, days: setSplitDayMuscles(builtIn.days, "mon", []) }, [])).toBe(true);
+    expect(splitWasChosen(builtIn, ["Tue"])).toBe(true);
   });
 });

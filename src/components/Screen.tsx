@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironMetrics } from "@/utils/ironTheme";
+import { iron, hybridMetrics } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { keyboardScrollProps } from "@/utils/keyboard";
 
@@ -34,6 +34,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   scroll: {
     paddingBottom: spacing.xxl,
+    // Phones: room under the last card for the floating tab bar and the workout accessory.
+    ...iron({ paddingBottom: 168 }),
     ...(Platform.OS === "web" ? { touchAction: "pan-y pinch-zoom" } : null)
   },
   inner: {
@@ -43,6 +45,6 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     gap: spacing.lg,
-    ...iron({ paddingHorizontal: ironMetrics.margin })
+    ...iron({ paddingHorizontal: hybridMetrics.margin })
   }
 }));

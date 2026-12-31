@@ -7,12 +7,18 @@ let latest: WorkoutActivityState | null = null;
 let handler: ((action: WorkoutActivityAction) => void) | null = null;
 let subscription: { remove(): void } | null = null;
 let sentKey = "";
+/** Taps already handled. iOS offers a tap again until it is acknowledged, and a set is only logged once. */
+const handled = new Set<string>();
 
 function listen() {
   if (subscription || !RestTimer?.addListener) return;
   subscription = RestTimer.addListener("onWorkoutAction", ({ action, id }) => {
+    if (handled.has(id)) return;
+    // Still starting up, or no set ready to log: leave the tap unanswered and iOS offers it again.
+    if (!handler || (action === "logSet" && !latest?.target)) return;
+    handled.add(id);
     try {
-      handler?.(action);
+      handler(action);
     } finally {
       // The tap's work ends once acknowledged: wait for React to show the logged set, so the
       // Live Activity is updated before the app goes back to sleep.

@@ -50,25 +50,25 @@ function webHaptic(milliseconds: number) {
   }
 }
 
-/** Iron only: a heavy thud for LOG SET. */
+/** Phones only: a firm tap for Log. */
 export function heavyHaptic() {
   if (!isIron) return;
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
 }
 
-/** Iron only: the workout is finished. */
+/** Phones only: the workout is finished. */
 export function successHaptic() {
   if (!isIron) return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 }
 
-/** Iron only: ten seconds of rest left. */
+/** Phones only: ten seconds of rest left. */
 export function warningHaptic() {
   if (!isIron) return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
 }
 
-/** Iron only: three light pulses for a new best. */
+/** Phones only: three light pulses for a new best. */
 export function newBestHaptic() {
   if (!isIron) return;
   for (const delay of [0, 120, 240]) setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined), delay);

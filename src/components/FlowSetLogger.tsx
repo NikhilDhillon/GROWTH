@@ -21,7 +21,7 @@ import { confirmHaptic, heavyHaptic, tickHaptic, warningHaptic } from "@/utils/h
 import { RollingText, useReduceMotion } from "@/components/ironMotion";
 import { restClock, spokenDuration } from "@/components/WorkoutStrip";
 import { calculateEstimated1RM } from "@/services/strength/strengthService";
-import { iron, ironFont, ironMetrics, ironNumberScaleCap, ironOr, ironType, isIron } from "@/utils/ironTheme";
+import { iron, hybridWeight, hybridMetrics, ironNumberScaleCap, hybridType, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
@@ -85,9 +85,9 @@ type Props = {
   /** While editing: put the set back in the queue, or leave it as it was. */
   onUnlog?: () => void;
   onCancelEdit?: () => void;
-  /** Phones (Iron): the next exercise's name, over the LOG SET button. */
+  /** Phones (Hybrid): the next exercise's name, over the LOG SET button. */
   nextLabel?: string | null;
-  /** Phones (Iron): what to beat today, e.g. "266", beside last time. */
+  /** Phones (Hybrid): what to beat today, e.g. "266", beside last time. */
   toBeat?: string | null;
 };
 
@@ -821,12 +821,12 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   wrap: { gap: spacing.md },
   fill: { flex: 1 },
   pills: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.sm },
-  pill: { minHeight: 36, paddingHorizontal: spacing.lg, borderRadius: 999, borderWidth: 1, borderColor: palette.border, flexDirection: "row", alignItems: "center", gap: 4, ...iron({ borderRadius: ironMetrics.chipRadius, paddingHorizontal: spacing.md }) },
-  pillCurrent: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
+  pill: { minHeight: 36, paddingHorizontal: spacing.lg, borderRadius: 999, borderWidth: 1, borderColor: palette.border, flexDirection: "row", alignItems: "center", gap: 4, ...iron({ borderRadius: hybridMetrics.chipRadius, paddingHorizontal: spacing.md }) },
+  pillCurrent: { backgroundColor: palette.action, borderColor: palette.action },
   pillDone: { backgroundColor: palette.surfaceAlt, borderColor: palette.surfaceAlt },
-  pillText: { color: palette.muted, fontSize: 13, fontWeight: "700", ...iron({ ...ironType.label, fontSize: 15, lineHeight: 18 }) },
-  pillCurrentText: { color: ironOr(palette.background, palette.onAction) },
-  pillDoneText: { color: palette.muted, fontSize: 13, fontWeight: "700", ...iron({ color: palette.ink, ...ironFont.demi, fontSize: 16, lineHeight: 18, fontVariant: ["tabular-nums" as const] }) },
+  pillText: { color: palette.muted, fontSize: 13, fontWeight: "700", ...iron({ ...hybridType.label, fontSize: 15, lineHeight: 18 }) },
+  pillCurrentText: { color: palette.onAction },
+  pillDoneText: { color: palette.muted, fontSize: 13, fontWeight: "700", ...iron({ color: palette.ink, ...hybridWeight.demi, fontSize: 16, lineHeight: 18, fontVariant: ["tabular-nums" as const] }) },
   pillPlus: { paddingHorizontal: spacing.md, borderStyle: "dashed" },
   pillAdd: { borderStyle: "dashed", paddingHorizontal: spacing.md },
   pillAddText: { color: palette.ink, fontSize: 13, fontWeight: "700" },
@@ -844,19 +844,19 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   heroPlanned: { minHeight: 0, overflow: "hidden" },
   heroValues: { flexDirection: "row", alignItems: "flex-start", justifyContent: "center", gap: spacing.md },
   heroBlock: { alignItems: "center" },
-  heroNumber: { color: palette.ink, fontSize: 56, lineHeight: 62, fontWeight: "800", letterSpacing: -1.5, fontVariant: ["tabular-nums"], ...iron({ ...ironFont.heavy, letterSpacing: 0 }) },
-  heroNumberFill: { fontSize: 68, lineHeight: 74, ...iron({ fontSize: ironType.hero.fontSize, lineHeight: ironType.hero.lineHeight }) },
+  heroNumber: { color: palette.ink, fontSize: 56, lineHeight: 62, fontWeight: "800", letterSpacing: -1.5, fontVariant: ["tabular-nums"], ...iron({ ...hybridWeight.heavy, letterSpacing: 0 }) },
+  heroNumberFill: { fontSize: 68, lineHeight: 74, ...iron({ fontSize: hybridType.record.fontSize, lineHeight: hybridType.record.lineHeight }) },
   heroDimmed: { color: palette.muted },
   heroTimes: { color: palette.muted, fontSize: 32, lineHeight: 62 },
   heroTimesFill: { lineHeight: 74 },
   heroDone: { color: palette.ink, fontSize: 24, lineHeight: 30, fontWeight: "800", textAlign: "center" },
-  heroCaption: { color: palette.muted, fontSize: 13, lineHeight: 17, ...iron({ ...ironType.label, lineHeight: 18 }) },
+  heroCaption: { color: palette.muted, fontSize: 13, lineHeight: 17, ...iron({ ...hybridType.label, lineHeight: 18 }) },
   heroInput: { minWidth: 96, textAlign: "center", padding: 0, borderBottomWidth: 2, borderColor: palette.ink },
   steps: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs },
   stepPill: { minHeight: 32, paddingHorizontal: spacing.md, justifyContent: "center" },
   stepInput: { width: 72, color: palette.ink, fontSize: 13, fontWeight: "700", textAlign: "center" },
   stepChip: { position: "absolute", top: 0, minHeight: 24, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background, justifyContent: "center" },
-  stepChipOpen: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
+  stepChipOpen: { backgroundColor: palette.action, borderColor: palette.action },
   stepChipText: { color: palette.ink, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
   links: { flexDirection: "row", justifyContent: "center", gap: spacing.md, marginTop: spacing.xs },
   link: { minHeight: 36, justifyContent: "center", paddingHorizontal: spacing.sm },
@@ -872,31 +872,31 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   // One line always: a long note or machine name shortens instead of wrapping.
   noteRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs, height: 36 },
   note: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 36, flexShrink: 1, paddingHorizontal: spacing.md },
-  machine: { borderRadius: isIron ? ironMetrics.chipRadius : 999, backgroundColor: palette.surfaceAlt, minHeight: 30, maxWidth: "48%", flexShrink: 0 },
+  machine: { borderRadius: isIron ? hybridMetrics.chipRadius : 999, backgroundColor: palette.surfaceAlt, minHeight: 30, maxWidth: "48%", flexShrink: 0 },
   noteText: { color: palette.muted, fontSize: 13, fontWeight: "600", flexShrink: 1 },
   ironLast: { height: 30, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
   ironLastSide: { flexDirection: "row", alignItems: "baseline", gap: spacing.sm },
-  ironLastLabel: { color: palette.muted, ...ironType.label },
-  ironLastValue: { color: palette.ink, ...ironType.rowValue },
+  ironLastLabel: { color: palette.muted, ...hybridType.label },
+  ironLastValue: { color: palette.ink, ...hybridType.setValue },
   ironLastEnd: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   ironToBeat: { color: palette.accent },
   ironHub: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
   ironHubOpen: { backgroundColor: palette.ink, borderColor: palette.ink },
-  ironHubLabel: { color: palette.muted, ...ironType.label, fontSize: 11, lineHeight: 13 },
-  ironHubText: { color: palette.ink, ...ironFont.bold, fontSize: 20, lineHeight: 22, fontVariant: ["tabular-nums"] },
+  ironHubLabel: { color: palette.muted, ...hybridType.label, fontSize: 11, lineHeight: 13 },
+  ironHubText: { color: palette.ink, ...hybridWeight.bold, fontSize: 20, lineHeight: 22, fontVariant: ["tabular-nums"] },
   ironFooter: { gap: 8 },
-  ironNext: { color: palette.muted, ...ironType.label, lineHeight: 20, textAlign: "center" },
-  ironLogButton: { height: ironMetrics.heroButton, borderRadius: ironMetrics.radius, backgroundColor: palette.action, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
-  ironLogText: { color: palette.onAction, ...ironType.button, fontSize: 24, lineHeight: 28 },
+  ironNext: { color: palette.muted, ...hybridType.label, lineHeight: 20, textAlign: "center" },
+  ironLogButton: { height: hybridMetrics.heroButton, borderRadius: hybridMetrics.radius, backgroundColor: palette.action, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
+  ironLogText: { color: palette.onAction, ...hybridType.headline, fontSize: 24, lineHeight: 28 },
   ironLogged: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 36, borderBottomWidth: 1, borderBottomColor: palette.border },
-  ironLoggedText: { flex: 1, minWidth: 0, color: palette.ink, ...ironType.label, fontSize: 15, lineHeight: 18 },
-  ironLoggedE1RM: { color: palette.muted, ...ironType.label, fontSize: 15, lineHeight: 18 },
-  ironRestTime: { color: palette.ink, ...ironFont.heavy, fontSize: 72, lineHeight: 80, fontVariant: ["tabular-nums"] },
-  ironNextRest: { color: palette.muted, ...ironType.label },
+  ironLoggedText: { flex: 1, minWidth: 0, color: palette.ink, ...hybridType.label, fontSize: 15, lineHeight: 18 },
+  ironLoggedE1RM: { color: palette.muted, ...hybridType.label, fontSize: 15, lineHeight: 18 },
+  ironRestTime: { color: palette.ink, ...hybridWeight.heavy, fontSize: 72, lineHeight: 80, fontVariant: ["tabular-nums"] },
+  ironNextRest: { color: palette.muted, ...hybridType.label },
   ironRestActions: { gap: spacing.sm, marginBottom: spacing.xs },
   ironNudges: { flexDirection: "row", gap: spacing.sm },
-  ironNudge: { flex: 1, minHeight: 48, borderRadius: ironMetrics.radius, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
-  ironNudgeText: { color: palette.ink, ...ironFont.bold, fontSize: 20, lineHeight: 24, fontVariant: ["tabular-nums"] },
+  ironNudge: { flex: 1, minHeight: 48, borderRadius: hybridMetrics.radius, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
+  ironNudgeText: { color: palette.ink, ...hybridWeight.bold, fontSize: 20, lineHeight: 24, fontVariant: ["tabular-nums"] },
   noteTextFilled: { color: palette.ink, fontWeight: "500" },
   watchArea: { flex: 1, alignItems: "center", justifyContent: "center" },
   watchFace: Platform.OS === "web" ? { touchAction: "none", userSelect: "none", cursor: "grab" } as object : {},

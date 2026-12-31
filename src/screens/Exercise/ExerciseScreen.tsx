@@ -5,12 +5,13 @@ import { Search } from "lucide-react-native";
 import { Panel } from "@/components/Panel";
 import { Screen } from "@/components/Screen";
 import { Body, SectionTitle } from "@/components/Text";
+import { HybridExercises } from "@/screens/Exercise/HybridExercises";
 import { useFitnessStore } from "@/store/useFitnessStore";
-import { ironMetrics, isIron } from "@/utils/ironTheme";
+import { hybridMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { muscles, spacing } from "@/utils/theme";
 
-export function ExerciseScreen() {
+function ClassicExerciseScreen() {
   const { palette, styles } = useStyles();
   const exercises = useFitnessStore((state) => state.exercises);
   const [query, setQuery] = useState("");
@@ -67,6 +68,8 @@ export function ExerciseScreen() {
   );
 }
 
+export const ExerciseScreen = isIron ? HybridExercises : ClassicExerciseScreen;
+
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   muscleHeading: {
     flexDirection: "row",
@@ -81,7 +84,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minHeight: 46,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     paddingHorizontal: spacing.md,
     flexDirection: "row",
     alignItems: "center",

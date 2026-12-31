@@ -1,12 +1,12 @@
 import { ReactNode, useEffect, useRef } from "react";
-import { Animated, Easing, Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 
 import { bottomSheetLayout } from "@/components/bottomSheetLayout";
 import { useKeyboardHeight } from "@/utils/keyboard";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironMetrics, ironType } from "@/utils/ironTheme";
+import { iron, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 
@@ -34,7 +34,12 @@ export function BottomSheet({ title, eyebrow, closeLabel, onClose, disabled = fa
   const layout = bottomSheetLayout({ windowHeight, topInset: insets.top, bottomInset: insets.bottom, keyboardHeight });
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" }).start();
+    // Driven from JS on purpose. With the native driver the JS copy of the value stays at 0
+    // while the sheet slides; an autofocused field opens the keyboard mid-slide, the sheet
+    // re-renders (its maxHeight and padding change) and commits that stale 0, which drops
+    // the sheet below the screen with only its title showing. A 260 ms slide costs nothing
+    // on the JS thread.
+    Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [progress]);
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [480, 0] });
   const label = closeLabel ?? `Close ${title}`;
@@ -51,7 +56,7 @@ export function BottomSheet({ title, eyebrow, closeLabel, onClose, disabled = fa
           <View style={styles.header}>
             <View style={styles.headerCopy}>
               {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-              <Text style={styles.title}>{title}</Text>
+              <Text accessibilityRole={isIron ? "header" : undefined} style={styles.title}>{title}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} hitSlop={touchHitSlop} onPress={onClose} style={pressableFeedback(styles.close)}>
               <X size={20} color={palette.ink} />
@@ -80,11 +85,12 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     backgroundColor: palette.surface,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
-    ...iron({ borderTopLeftRadius: 12, borderTopRightRadius: 12 }),
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: palette.border,
-    paddingTop: spacing.sm
+    paddingTop: spacing.sm,
+    // Hybrid: the page colour, so grouped cards inside read as cards.
+    ...iron({ borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderBottomWidth: 0, backgroundColor: palette.background })
   },
   handle: {
     alignSelf: "center",
@@ -100,7 +106,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    ...iron({ paddingHorizontal: ironMetrics.margin })
+    ...iron({ paddingHorizontal: hybridMetrics.margin, paddingBottom: spacing.sm })
   },
   headerCopy: {
     flex: 1,
@@ -113,19 +119,19 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 1.1,
     textTransform: "uppercase",
-    ...iron({ ...ironType.label })
+    ...iron({ ...hybridType.label, letterSpacing: 0 })
   },
   title: {
     color: palette.ink,
     fontSize: 18,
     fontWeight: "800",
-    ...iron({ ...ironType.title, fontSize: 28, lineHeight: 30 })
+    ...iron({ ...hybridType.title2 })
   },
   close: {
     width: 40,
     height: 40,
     borderRadius: 999,
-    ...iron({ width: 44, height: 44, borderRadius: ironMetrics.radius }),
+    ...iron({ width: 36, height: 36, borderRadius: 18 }),
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.surfaceAlt
@@ -136,6 +142,6 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: 2,
     flexShrink: 1,
     // Iron: sheet rows line up with the sheet title.
-    ...iron({ paddingHorizontal: ironMetrics.margin })
+    ...iron({ paddingHorizontal: hybridMetrics.margin })
   }
 }));

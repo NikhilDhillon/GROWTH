@@ -8,6 +8,8 @@ import { Screen } from "@/components/Screen";
 import { Body, SectionTitle } from "@/components/Text";
 import { getExerciseLoadType } from "@/constants/exercises";
 import { isCalendarDate } from "@/domain/calendar";
+import { NutritionRow } from "@/screens/Nutrition/NutritionRow";
+import { WeightHistory } from "@/screens/Record/WeightHistory";
 import { createBodyCheckInDraft, createBodyCheckInRequest, editedBodyCheckInDraft, type BodyCheckInRecordingInput } from "@/screens/BodyCheckIn/bodyCheckInForm";
 import { workoutRoute } from "@/navigation/appNavigation";
 import { useOpenRoute } from "@/navigation/useOpenRoute";
@@ -19,7 +21,7 @@ import { createRequestId } from "@/utils/requestId";
 import { groupSetsForDisplay } from "@/utils/sessionDisplay";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { defaultFlowMode } from "@/constants/defaultFlowMode";
-import { iron, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
+import { iron, hybridMetrics, ironOr, hybridType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { bodyWeightFromStorageUnit, formatBodyWeight } from "@/utils/units";
@@ -32,6 +34,11 @@ export function RecordScreen() {
   const { palette, styles } = useStyles();
   const navigation = useNavigation<{ navigate: (name: string, params?: { checkInId?: number; exerciseId?: number }) => void; setParams: (params: { logged?: string }) => void }>();
   const openRoute = useOpenRoute();
+  // Phones have no Record screen: Start lives on Today, weigh-in in Body check-in and quick log in the
+  // Start sheet. Old /record links land on Today.
+  useEffect(() => {
+    if (isIron) openRoute("Home");
+  }, []);
   const screenFocused = useIsFocused();
   const hasActiveWorkout = useFitnessStore((state) => Boolean(state.activeWorkout));
   const flowMode = useFitnessStore((state) => state.guidedWorkoutPreferences?.flowMode ?? defaultFlowMode);
@@ -122,7 +129,7 @@ export function RecordScreen() {
   return (
     <Screen>
       {activeWorkout ? (
-        <Pressable accessibilityRole="button" onPress={() => openRoute(workoutRoute(flowMode))} style={pressableFeedback(styles.resume)}>
+        <Pressable accessibilityRole="button" onPress={() => openRoute(workoutRoute(flowMode, isIron))} style={pressableFeedback(styles.resume)}>
           <Timer size={20} color={palette.onAction} />
           <View style={styles.flex}>
             <Body style={styles.resumeTitle}>Resume guided workout</Body>
@@ -171,8 +178,13 @@ export function RecordScreen() {
           <ChevronRight size={16} color={palette.muted} />
         </Pressable>
       </Panel>
+      {/* Classic phones and web log nutrition from Record; Iron's Log tab stays as it is. */}
+      {!isIron ? <NutritionRow /> : null}
+      {/* On Iron this page is "Weigh in": the weight line and past weigh-ins follow the entry. A single
+          exercise is logged from Train's session sheet instead. */}
+      {isIron ? <WeightHistory /> : null}
 
-      <Panel style={styles.exercisePanel}>
+      {isIron ? null : <Panel style={styles.exercisePanel}>
         <View style={styles.cardHeader}>
           <SectionTitle style={styles.flex}>Log an exercise</SectionTitle>
           <Body style={styles.meta}>Repeats your last session</Body>
@@ -192,7 +204,7 @@ export function RecordScreen() {
           <Body style={[styles.flex, styles.exerciseName]}>{recent.length ? "Another exercise" : "Choose an exercise"}</Body>
           <ChevronRight size={18} color={palette.muted} />
         </Pressable>
-      </Panel>
+      </Panel>}
     </Screen>
   );
 }
@@ -231,29 +243,32 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   cardHeader: { flexDirection: "row", alignItems: "baseline", gap: spacing.sm },
   meta: { color: palette.muted, fontSize: 13, lineHeight: 18 },
-  loggedBanner: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.xs, borderRadius: isIron ? ironMetrics.radius : 14, backgroundColor: palette.success },
+  loggedBanner: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingLeft: spacing.lg, paddingRight: spacing.xs, borderRadius: isIron ? hybridMetrics.radius : 14, backgroundColor: palette.success },
   loggedText: { flex: 1, minWidth: 0, color: palette.surface, fontWeight: "800" },
   dismiss: { width: 40, height: 40, alignItems: "center", justifyContent: "center", ...fastTouchStyle },
-  resume: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: isIron ? ironMetrics.radius : 18, backgroundColor: palette.action, ...fastTouchStyle },
-  resumeTitle: { color: palette.onAction, fontWeight: "800", ...iron({ ...ironType.button, fontSize: 18, lineHeight: 22 }) },
+  resume: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: isIron ? hybridMetrics.radius : 18, backgroundColor: palette.action, ...fastTouchStyle },
+  resumeTitle: { color: palette.onAction, fontWeight: "800", ...iron({ ...hybridType.headline, fontSize: 18, lineHeight: 22 }) },
   resumeMeta: { color: palette.onAction, opacity: 0.75, fontSize: 13 },
   weightRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  stepButton: { width: isIron ? 60 : 52, height: 64, borderRadius: isIron ? ironMetrics.radius : 16, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt, ...fastTouchStyle },
-  weightField: { flex: 1, minWidth: 0, height: 64, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, borderRadius: isIron ? ironMetrics.radius : 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, paddingHorizontal: spacing.md },
-  weightInput: { flexShrink: 1, minWidth: 0, width: 120, color: palette.ink, fontSize: 30, fontWeight: "800", textAlign: "center", fontVariant: ["tabular-nums"], paddingVertical: 0, ...iron({ ...ironType.number, width: 140 }) },
-  weightUnit: { color: palette.muted, fontSize: 16, fontWeight: "700", ...iron({ ...ironType.label }) },
-  primaryButton: { minHeight: isIron ? ironMetrics.button : 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, borderRadius: isIron ? ironMetrics.radius : 14, backgroundColor: palette.action, ...fastTouchStyle },
+  stepButton: { width: isIron ? 60 : 52, height: 64, borderRadius: isIron ? hybridMetrics.radius : 16, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt, ...fastTouchStyle },
+  weightField: { flex: 1, minWidth: 0, height: 64, flexDirection: "row", alignItems: "center", justifyContent: "center", borderRadius: isIron ? hybridMetrics.radius : 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
+  // The number fills the field and centres in it; the unit is pinned to the right edge, with matching
+  // padding on both sides so it never shifts the number. No lineHeight: iOS draws a one-line
+  // TextInput's text toward the top when one is set.
+  weightInput: { flex: 1, alignSelf: "stretch", minWidth: 0, paddingHorizontal: 40, color: palette.ink, fontSize: 30, fontWeight: "800", textAlign: "center", textAlignVertical: "center", fontVariant: ["tabular-nums"], paddingVertical: 0, ...iron({ ...hybridType.title1, lineHeight: undefined }) },
+  weightUnit: { position: "absolute", right: spacing.md, color: palette.muted, fontSize: 16, fontWeight: "700", ...iron({ ...hybridType.label }) },
+  primaryButton: { minHeight: isIron ? hybridMetrics.button : 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, borderRadius: isIron ? hybridMetrics.radius : 14, backgroundColor: palette.action, ...fastTouchStyle },
   savedButton: { backgroundColor: ironOr(palette.action, palette.success) },
   disabled: { opacity: 0.45 },
-  primaryText: { color: palette.onAction, fontWeight: "800", fontSize: 16, ...iron({ ...ironType.button, fontSize: 20, lineHeight: 24 }) },
+  primaryText: { color: palette.onAction, fontWeight: "800", fontSize: 16, ...iron({ ...hybridType.headline, fontSize: 20, lineHeight: 24 }) },
   error: { color: palette.danger, fontWeight: "700" },
   linkRow: { minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, ...fastTouchStyle },
   linkText: { color: palette.muted, fontSize: 13, fontWeight: "700" },
   exercisePanel: { gap: 0 },
   exerciseRow: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm, ...fastTouchStyle },
   divided: { borderTopWidth: 1, borderTopColor: palette.border },
-  exerciseName: { color: palette.ink, fontWeight: "700", fontSize: 15, ...iron({ ...ironType.body }) },
+  exerciseName: { color: palette.ink, fontWeight: "700", fontSize: 15, ...iron({ ...hybridType.body }) },
   logPill: { minHeight: 32, paddingHorizontal: spacing.md, borderRadius: isIron ? 4 : 999, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt },
-  logPillText: { color: palette.ink, fontWeight: "800", fontSize: 13, ...iron({ ...ironType.label }) },
+  logPillText: { color: palette.ink, fontWeight: "800", fontSize: 13, ...iron({ ...hybridType.label }) },
   searchIcon: { width: 32, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt }
 }));

@@ -32,6 +32,7 @@ vi.mock("@/components/BottomSheet", () => ({ BottomSheet: "BottomSheet" }));
 vi.mock("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
 vi.mock("@/components/LogoMark", () => ({ LogoMark: "LogoMark" }));
 vi.mock("@/components/Panel", () => ({ Panel: "Panel" }));
+vi.mock("@/screens/Nutrition/NutritionRow", () => ({ NutritionRow: "NutritionRow" }));
 vi.mock("@/components/Screen", () => ({ Screen: "Screen" }));
 vi.mock("@/components/Text", () => ({ Body: "Body", Label: "Label", SectionTitle: "SectionTitle", Title: "Title" }));
 vi.mock("@/constants/activeWorkout", () => ({ todaySplitDay: (days: unknown[]) => days[0], createActiveWorkout: (day: { key: string }, label: string, templateId: string) => ({ workoutId: "new-id", day, label, templateId }) }));

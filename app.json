@@ -42,11 +42,19 @@
     "plugins": [
       "@react-native-community/datetimepicker",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "GROWTH uses a photo you choose as the reference picture for a machine tag.",
+          "cameraPermission": "GROWTH uses the camera when you take a reference photo of a gym machine.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
-          "backgroundColor": "#0d0d0d",
+          "backgroundColor": "#0A0A0A",
           "ios": {
             "image": "./assets/splash-icon-phone.png"
           },

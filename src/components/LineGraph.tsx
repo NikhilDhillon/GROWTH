@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } 
 import { Body } from "@/components/Text";
 import { isCalendarDate } from "@/domain/calendar";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
+import { iron, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 
@@ -191,7 +191,7 @@ export function LineGraph({
             </LinearGradient>
           </Defs>
           {yTicks.map((value) => (
-            <Line key={`grid-${value}`} x1={padding.left} x2={padding.left + plotWidth} y1={yFor(value)} y2={yFor(value)} stroke={palette.border} strokeWidth={1} strokeOpacity={0.7} />
+            <Line key={`grid-${value}`} x1={padding.left} x2={padding.left + plotWidth} y1={yFor(value)} y2={yFor(value)} stroke={palette.border} strokeWidth={isIron ? StyleSheet.hairlineWidth : 1} strokeOpacity={0.7} strokeDasharray={isIron ? "2 3" : undefined} />
           ))}
           {yTicks.map((value) => (
             <SvgText key={`y-${value}`} x={width - padding.right + 8} y={yFor(value) + 3.5} textAnchor="start" fill={palette.muted} fontSize="10" fontWeight="600" fontFamily={chartFont}>
@@ -202,7 +202,7 @@ export function LineGraph({
           {areaPath ? <Path d={areaPath} fill={`url(#${gradientId})`} /> : null}
           {trendLine ? <Line x1={trendLine.x1} y1={trendLine.y1} x2={trendLine.x2} y2={trendLine.y2} stroke={palette.muted} strokeWidth={1.5} strokeDasharray="6 5" strokeLinecap="round" /> : null}
           {coordinates.length > 1 ? <Path d={linePath} fill="none" stroke={lineColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" /> : null}
-          {showDots ? coordinates.map((item, index) => item === latest || item === focused ? null : (
+          {showDots && !isIron ? coordinates.map((item, index) => item === latest || item === focused ? null : (
             <Circle key={`dot-${index}`} cx={item.x} cy={item.y} r={isIron ? 2 : 2.5} fill={isIron ? lineColor : palette.surface} stroke={isIron ? palette.background : lineColor} strokeWidth={isIron ? 1 : 1.5} />
           )) : null}
           {showBest && best !== focused ? <>
@@ -407,7 +407,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.6,
     fontVariant: ["tabular-nums"],
-    ...iron({ ...ironType.number, letterSpacing: 0 })
+    ...iron({ ...hybridType.title1, letterSpacing: 0 })
   },
   deltaRow: {
     flexDirection: "row",
@@ -454,7 +454,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.surfaceAlt,
-    ...iron({ borderRadius: ironMetrics.radius })
+    ...iron({ borderRadius: hybridMetrics.radius })
   },
   textButtonLabel: {
     color: palette.ink,
@@ -466,7 +466,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     padding: spacing.md,
     borderRadius: 12,
     backgroundColor: palette.surfaceAlt,
-    ...iron({ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: ironMetrics.radius })
+    ...iron({ backgroundColor: palette.surfaceAlt, borderRadius: hybridMetrics.radius })
   },
   detailsHeader: {
     flexDirection: "row",
@@ -485,7 +485,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     fontSize: 17,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
-    ...iron({ ...ironType.rowValue, fontSize: 24, lineHeight: 28 })
+    ...iron({ ...hybridType.setValue, fontSize: 24, lineHeight: 28 })
   },
   detailLine: {
     color: palette.muted,
@@ -502,7 +502,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderRadius: 12,
     backgroundColor: palette.surfaceAlt,
     padding: spacing.lg,
-    ...iron({ borderRadius: ironMetrics.radius, backgroundColor: "transparent", borderWidth: 1, borderColor: palette.border })
+    ...iron({ borderRadius: hybridMetrics.radius, backgroundColor: palette.surfaceAlt })
   },
   emptyText: {
     textAlign: "center"

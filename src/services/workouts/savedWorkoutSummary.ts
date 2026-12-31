@@ -1,4 +1,5 @@
 import type { ActiveWorkout } from "@/types";
+import type { Workout } from "@/domain/types";
 import { projectWorkoutHistory, recordedWorkoutTotals, type ResolvedWorkoutSummary, type WorkoutHistoryInput } from "@/domain/workoutHistory";
 
 export type SavedWorkoutSummaryParams = { workoutId?: string; workout?: ActiveWorkout; finishedAt?: string };
@@ -14,7 +15,7 @@ export function savedWorkoutSummary(input: WorkoutHistoryInput, params: SavedWor
   const id = params.workoutId ?? record?.id ?? legacy?.workoutId ?? legacy?.startedAt;
   if (!id) return null;
   const projection = projectWorkoutHistory(input);
-  const workout = projection.workouts.find((item) => item.id === id);
+  const workout = projection.workouts.find((item) => item.id === id) ?? looseDay(projection.workouts, id);
   if (!workout) return null;
   const ids = new Set(workout.entryIds);
   const references = input.workoutReferences?.filter((reference) => reference.workoutId === id) ?? [];
@@ -24,4 +25,12 @@ export function savedWorkoutSummary(input: WorkoutHistoryInput, params: SavedWor
     || issue.sessionId !== null && (ids.has(issue.sessionId) || referencedIds.has(issue.sessionId)));
   return { workout, entries, issues, unresolvedReferences: [], resolution: issues.length ? entries.length ? "partial" : "unavailable" : "complete",
     totals: recordedWorkoutTotals(entries) };
+}
+
+/** "day:2026-12-22": the exercises logged on their own that day, read as one page. */
+function looseDay(workouts: readonly Workout[], id: string): Workout | null {
+  if (!id.startsWith("day:")) return null;
+  const date = id.slice(4);
+  const loose = workouts.filter((item) => item.kind === "standalone" && item.workoutDate === date);
+  return loose.length ? { ...loose[0], id, entryIds: loose.flatMap((item) => item.entryIds), notes: null } : null;
 }

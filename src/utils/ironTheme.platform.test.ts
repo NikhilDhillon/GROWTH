@@ -9,18 +9,18 @@ async function ironOn(os: string, storedLook?: string) {
 }
 afterEach(() => { vi.doUnmock("react-native"); vi.unstubAllGlobals(); });
 
-it("applies on Android too, with Roboto Condensed weighted by fontWeight", async () => {
-  const { isIron, iron, ironFont, ironType } = await ironOn("android");
+it("applies on Android too, in the system face (Roboto), never a condensed one", async () => {
+  const { isIron, iron, hybridType } = await ironOn("android");
   expect(isIron).toBe(true);
   expect(iron({ borderRadius: 6 })).toEqual({ borderRadius: 6 });
-  expect(ironFont.heavy).toEqual({ fontFamily: "sans-serif-condensed", fontWeight: "700" });
-  expect(ironType.button).toMatchObject({ fontFamily: "sans-serif-condensed", fontWeight: "700" });
+  expect(JSON.stringify(hybridType)).not.toContain("condensed");
+  expect(hybridType.headline).toMatchObject({ fontWeight: "600" });
 });
 
-it("names Avenir Next Condensed faces on iOS and never sets a weight with them", async () => {
-  const { ironFont, ironType } = await ironOn("ios");
-  expect(ironFont.heavy).toEqual({ fontFamily: "AvenirNextCondensed-Heavy", fontWeight: undefined });
-  expect(ironType.label.fontWeight).toBeUndefined();
+it("uses SF Pro (the system face) on iOS, weighted by fontWeight", async () => {
+  const { hybridType } = await ironOn("ios");
+  expect(JSON.stringify(hybridType)).not.toContain("Avenir");
+  expect(hybridType.largeTitle).toMatchObject({ fontSize: 34, lineHeight: 41, fontWeight: "700" });
 });
 
 it("leaves the web app untouched", async () => {

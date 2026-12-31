@@ -17,8 +17,21 @@ export function formatWeight(weight: number, unitSystem: UnitSystem) {
   return `${value} ${unitSystem}`;
 }
 
+let exactWeights = false;
+/** The Hybrid look shows a set's weight as it was lifted. Classic and the website round pounds. */
+export function showExactWeights(exact = true) {
+  exactWeights = exact;
+}
+
+/** "282.5", "185", "83.9": quarter plates in full, anything finer (a unit conversion) to one decimal. */
+export function exactWeightText(value: number) {
+  const quarter = Math.round(value * 4) / 4;
+  return String(Math.abs(value - quarter) < 0.004 ? quarter : Math.round(value * 10) / 10);
+}
+
 export function formatWeightInput(weight: number, unitSystem: UnitSystem) {
   const converted = weightFromStorageUnit(weight, unitSystem);
+  if (exactWeights) return exactWeightText(converted);
   return unitSystem === "kg" ? converted.toFixed(1) : String(Math.round(converted));
 }
 

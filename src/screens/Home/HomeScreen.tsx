@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { ChevronRight, Dumbbell, Flag, Pencil, Timer } from "lucide-react-native";
-import Svg, { Path } from "react-native-svg";
+import { Check, ChevronRight, Dumbbell, Pencil, Play, Timer, TrendingUp } from "lucide-react-native";
 
+import { SheetModal } from "@/components/SheetModal";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { DetailsDisclosure } from "@/components/DetailsDisclosure";
 import { Panel } from "@/components/Panel";
+import { PlateGlyph } from "@/components/PlateGlyph";
 import { Screen } from "@/components/Screen";
 import { Body, Label, SectionTitle, Title } from "@/components/Text";
 import { createActiveWorkout } from "@/constants/activeWorkout";
@@ -20,9 +21,11 @@ import { projectTrainingPlan } from "@/domain/planning";
 import { todaySplitDay } from "@/constants/activeWorkout";
 import { workoutTemplates } from "@/constants/workoutTemplates";
 import { SplitEditorSheet } from "@/screens/Home/SplitEditorSheet";
+import { NutritionRow } from "@/screens/Nutrition/NutritionRow";
 import { plannedTemplateExercises, templateWeekday } from "@/services/workouts/templateExercises";
 import { slotsFromTemplate } from "@/services/workouts/workoutSlots";
-import { dateToVancouverIso, formatShortDate } from "@/utils/date";
+import { dateToVancouverIso, formatCompactDate, formatShortDate } from "@/utils/date";
+import { splitWasChosen } from "@/constants/trainingSplit";
 import { dayName, nextTrainingDay, sameMuscles, scheduledDays, splitSessionDays } from "@/utils/schedule";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { defaultFlowMode } from "@/constants/defaultFlowMode";
@@ -30,25 +33,37 @@ import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 import { formatElapsedWorkoutTime } from "@/utils/workout";
 import { keyboardDismissProps } from "@/utils/keyboard";
-import { LogoMark } from "@/components/LogoMark";
 import { buildGuidedRecommendation } from "@/services/guidedWorkout/guidedWorkoutService";
-import { bestE1RM, mainLifts, sparkPath, trainingDayPosition, weekSegments } from "@/screens/Home/ironHomeData";
+import { estimatedMinutes, sinceLastWeek, weekSegments } from "@/screens/Home/ironHomeData";
+import { GroupedList, ListRow, SectionHeader } from "@/components/GroupedList";
+import { isLoggedSet } from "@/services/workouts/setCapture";
+import { todaySentence } from "@/services/strength/answers";
+import { getExerciseLoadType, isBodyweightLoadType } from "@/constants/exercises";
+import { formatWeekdayShort } from "@/utils/date";
 import { todayIso } from "@/utils/date";
-import { formatBodyWeight, formatWeightInput } from "@/utils/units";
-import { iron, ironFont, ironMetrics, ironNumberScaleCap, ironOr, ironType, isIron } from "@/utils/ironTheme";
+import { formatBodyWeight, formatWeightInput, weightFromStorageUnit } from "@/utils/units";
+import { iron, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
+import { finishedWorkoutTitle, workoutTitle } from "@/utils/workoutTitle";
+
+/** Once per launch: Today opens a running workout's logger only the first time it sees one. */
+let openedRunningWorkout = false;
 
 export function HomeScreen() {
   const { palette, styles } = useStyles();
   const activeWorkout = useFitnessStore((state) => state.activeWorkout);
   const trainingSplit = useFitnessStore((state) => state.trainingSplit);
+  const completedWorkouts = useFitnessStore((state) => state.completedGuidedWorkouts) ?? [];
+  // Phones only announce a week the person chose; the built-in one is offered as a suggestion.
+  const splitChosen = !isIron || splitWasChosen(trainingSplit, [activeWorkout?.workoutLabel, ...completedWorkouts.map((workout) => workout.workoutLabel)]);
+  const splitDays = splitChosen ? trainingSplit.days : trainingSplit.days.map((day) => ({ ...day, muscles: [] }));
   const plannedTemplates = projectTrainingPlan(trainingSplit).templates;
-  const today = todaySplitDay(trainingSplit.days);
+  const today = todaySplitDay(splitDays);
   const todayTemplate = plannedTemplates.find((template) => template.id === `legacy-weekday:${today?.key}`) ?? null;
   const isRestDay = Boolean(today) && !today?.muscles.length;
-  const nextDay = nextTrainingDay(trainingSplit.days, today?.key);
+  const nextDay = nextTrainingDay(splitDays, today?.key);
   // Offer the saved split's own sessions, today's (or the next one) first, so each keeps its weekday's exercise list.
   // The built-in workouts only stand in when the split has no training days.
-  const splitOptions = splitSessionDays(trainingSplit.days, today?.key)
+  const splitOptions = splitSessionDays(splitDays, today?.key)
     .map((day) => ({ ...plannedTemplates.find((template) => template.id === `legacy-weekday:${day.key}`)!, label: day.muscles.join(" / ") }));
   const suggestedMuscles = today?.muscles.length ? today.muscles : nextDay?.muscles ?? [];
   const builtInSuggestion = workoutTemplates.find((template) => sameMuscles(template.muscles, suggestedMuscles)) ?? null;
@@ -95,11 +110,18 @@ export function HomeScreen() {
   const [clock, setClock] = useState(Date.now());
   const sessions = useFitnessStore((state) => state.sessions) ?? [];
   const sets = useFitnessStore((state) => state.sets) ?? [];
-  const exercisePoints = useFitnessStore((state) => state.exercisePoints) ?? [];
   const unitSystem = useFitnessStore((state) => state.unitSystem) ?? "lb";
   const guidedWorkoutPreferences = useFitnessStore((state) => state.guidedWorkoutPreferences);
   const bodyLogs = useFitnessStore((state) => state.bodyMeasurementLogs) ?? [];
   const bodyUnits = useFitnessStore((state) => state.bodyUnitPreferences);
+  const exercisePoints = useFitnessStore((state) => state.exercisePoints) ?? [];
+
+  // Phones: a workout already running when the app opens goes straight to the logger.
+  useEffect(() => {
+    if (!isIron || openedRunningWorkout || !hasActiveWorkout) return;
+    openedRunningWorkout = true;
+    openRoute(workoutRoute(flowMode, isIron));
+  }, [hasActiveWorkout]);
 
   useEffect(() => {
     // Only while this screen shows: every screen visited stays mounted in the stack.
@@ -112,7 +134,7 @@ export function HomeScreen() {
 
   function openWorkout() {
     if (activeWorkout) {
-      openRoute(workoutRoute(flowMode));
+      openRoute(workoutRoute(flowMode, isIron));
       return;
     }
     if (todayTemplate) {
@@ -160,10 +182,10 @@ export function HomeScreen() {
       if (accountRef.current !== accountId) return;
       attemptRef.current = null;
       setStartAttempt(null);
-      if (isIron && pickerOpen) closePickerThen(() => openRoute(workoutRoute(flowMode)));
+      if (isIron && pickerOpen) closePickerThen(() => openRoute(workoutRoute(flowMode, isIron)));
       else {
         setShowWorkoutPicker(false);
-        openRoute(workoutRoute(flowMode));
+        openRoute(workoutRoute(flowMode, isIron));
       }
     } catch (failure) {
       if (accountRef.current === accountId) setStartError(failure instanceof Error ? failure.message : "Could not start workout. Try again.");
@@ -173,7 +195,7 @@ export function HomeScreen() {
     }
   }
 
-  /** Iron's "Empty workout": today's date and muscles, no planned exercises; add them as you go. */
+  /** The "Empty workout": today's date and muscles, no planned exercises; add them as you go. */
   function startEmptyWorkout() {
     void startWorkout({ id: "empty", label: "Empty workout", muscles: today?.muscles.length ? today.muscles : nextDay?.muscles ?? [] } as unknown as WorkoutTemplate, false);
   }
@@ -208,80 +230,103 @@ export function HomeScreen() {
 
   if (isIron) {
     const todayDate = todayIso();
-    const position = trainingDayPosition(trainingSplit.days, today?.key);
-    const kicker = [new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }), position ? `Day ${position.day} of ${position.of}` : null].filter(Boolean).join(" · ");
-    const title = activeWorkout ? activeWorkout.workoutLabel ?? activeWorkout.plannedMuscles.join(" / ")
-      : isRestDay ? "Rest day" : todayTemplate?.label ?? (today?.muscles.length ? today.muscles.join(" / ") : "Train");
-    const focusMuscles = isRestDay ? nextDay?.muscles ?? [] : today?.muscles ?? [];
-    const focusTemplateId = isRestDay ? nextDay ? `legacy-weekday:${nextDay.key}` : undefined : today ? `legacy-weekday:${today.key}` : undefined;
-    const firstPlanned = focusMuscles.length ? plannedExercises(focusMuscles, focusTemplateId)[0] : undefined;
-    const firstExercise = firstPlanned ? exercises.find((exercise) => exercise.id === firstPlanned.exerciseId) : undefined;
-    const best = firstExercise ? bestE1RM(exercisePoints, firstExercise.id) : null;
-    const recommendation = firstExercise && !isRestDay ? buildGuidedRecommendation({ exercise: firstExercise, preferences: guidedWorkoutPreferences, sessions, sets, workoutDate: todayDate, draftWarmups: [false, false, false] }) : null;
-    const target = recommendation?.targets[0];
-    const lastSet = recommendation?.latest?.sets.find((set) => !set.is_warmup);
-    const load = (value: number) => formatWeightInput(value, unitSystem);
-    const targetLine = [target?.priorWeight !== undefined && target.targetReps ? `Target ${load(target.priorWeight)} × ${target.targetReps}` : null,
-      lastSet ? `last time ${load(lastSet.weight)} × ${lastSet.reps}` : null].filter(Boolean).join(" · ");
+    const focusDay = isRestDay || !today?.muscles.length ? nextDay : today;
+    const focusMuscles = focusDay?.muscles ?? [];
+    const focusTemplateId = focusDay ? `legacy-weekday:${focusDay.key}` : undefined;
+    const focusPlan = focusMuscles.length ? plannedExercises(focusMuscles, focusTemplateId) : [];
+    const firstExercise = focusPlan[0] ? exercises.find((exercise) => exercise.id === focusPlan[0].exerciseId) : undefined;
+    const recommendation = firstExercise && !activeWorkout ? buildGuidedRecommendation({ exercise: firstExercise, preferences: guidedWorkoutPreferences, sessions, sets, workoutDate: todayDate, draftWarmups: [false, false, false] }) : null;
+    const target = recommendation?.targets.find((item) => item.priorWeight !== undefined && item.targetReps !== undefined && !item.increaseWeight);
+    const display = (value: number) => Number(formatWeightInput(value, unitSystem));
+    const lastSet = recommendation?.latest?.sets[0];
+    const bodyweight = firstExercise ? isBodyweightLoadType(getExerciseLoadType(firstExercise)) : false;
+    const sentence = activeWorkout ? null : firstExercise ? todaySentence({
+      exerciseName: firstExercise.name, bodyweight,
+      target: target ? { weight: display(target.priorWeight!), reps: target.targetReps! } : null,
+      last: lastSet ? { weight: display(lastSet.weight), reps: lastSet.reps } : null
+    }) : null;
+    const plannedSets = focusPlan.reduce((total, item) => total + (item.sets ?? 3), 0);
+    const footnote = focusPlan.length ? [`${focusPlan.length} ${focusPlan.length === 1 ? "exercise" : "exercises"}`, `about ${estimatedMinutes(plannedSets)} min`].join(" · ") : null;
+    const hasSplit = splitDays.some((day) => day.muscles.length);
+    // Today's finished workout, or today's quick entries: the day is done, so nothing asks to start it again.
+    const finished = completedWorkouts.filter((workout) => workout.workoutDate === todayDate && workout.completedExercises.length)
+      .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))[0] ?? null;
+    const todaySessions = sessions.filter((session) => session.workout_date === todayDate);
+    const todaySessionIds = new Set(todaySessions.map((session) => session.id));
+    const todaySets = sets.filter((set) => todaySessionIds.has(set.session_id) && !set.is_warmup);
+    const state = activeWorkout ? "active" : todaySessions.length ? "done" : !hasSplit ? "open" : isRestDay ? "rest" : "planned";
+    const plannedNames = focusPlan.map((item) => exercises.find((exercise) => exercise.id === item.exerciseId)?.name).filter((name): name is string => Boolean(name));
+    const nextText = nextDay ? `${nextDay.muscles.join(" / ")} on ${dayName(nextDay.key)}` : null;
+    const activeLift = activeWorkout ? exercises.find((exercise) => exercise.id === activeWorkout.currentExercise.exerciseId)?.name ?? null : null;
+    const activeSets = activeWorkout ? [...activeWorkout.completedExercises, activeWorkout.currentExercise, ...activeWorkout.parkedExercises ?? []]
+      .reduce((total, entry) => total + entry.sets.filter((set) => !set.isWarmup && isLoggedSet(set)).length, 0) : 0;
+    const doneLifts = new Set(todaySets.map((set) => set.exercise_id));
+    const doneMuscles = [...new Set([...doneLifts].flatMap((id) => exercises.find((exercise) => exercise.id === id)?.primary_muscle ?? []))];
+    const overline = { active: "In progress", done: "Done today", open: "Today", rest: "Today", planned: "Today" }[state];
+    const sessionName = state === "active" ? workoutTitle(activeWorkout!.workoutLabel, activeWorkout!.plannedMuscles)
+      : state === "done" ? finished ? finishedWorkoutTitle(finished.workoutLabel, finished.plannedMuscles, doneMuscles) : doneLifts.size === 1 ? exercises.find((exercise) => doneLifts.has(exercise.id))?.name ?? "Logged" : `${doneLifts.size} exercises`
+      : state === "rest" ? "Rest day" : state === "open" ? "Ready when you are" : focusMuscles.join(" / ");
+    const stateText = state === "active" ? [activeLift, `${activeSets} ${activeSets === 1 ? "set" : "sets"} logged`].filter(Boolean).join(" · ")
+      : state === "done" ? [`${todaySets.length} ${todaySets.length === 1 ? "set" : "sets"}`, `${doneLifts.size} ${doneLifts.size === 1 ? "exercise" : "exercises"}`].join(", ") + (nextText ? `. Next: ${nextText}.` : ".")
+      : state === "rest" ? nextText ? `Next: ${nextText}.` : null
+      : state === "open" ? "Start with an empty workout and add exercises as you go." : null;
     const trainedDates = new Set(sessions.map((session) => session.workout_date));
-    const week = weekSegments(trainingSplit.days, trainedDates, todayDate);
-    const lifts = mainLifts(exercisePoints, todayDate);
-    const planned = week.filter((day) => trainingSplit.days.find((item) => item.key === day.key)?.muscles.length).length;
-    const trained = week.filter((day) => day.state === "trained").length;
+    const week = weekSegments(splitDays, trainedDates, todayDate);
+    const highlights = sinceLastWeek(exercisePoints, todayDate);
     const weighIn = bodyLogs.filter((log) => log.weight != null && log.logged_date <= todayDate).sort((a, b) => b.logged_date.localeCompare(a.logged_date))[0];
+    const weighInText = weighIn?.weight == null ? "No weigh-in yet"
+      : `${formatBodyWeight(weighIn.weight, bodyUnits?.weight ?? "lb")} ${weighIn.logged_date === todayDate ? "today" : `on ${formatCompactDate(weighIn.logged_date)}`}`;
     const firstLaunch = !sessions.length && !activeWorkout;
-    const startLabel = isRestDay ? "Train anyway" : "Start session";
     const sheet = (
-      <Modal visible={showWorkoutPicker} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowWorkoutPicker(false)} onDismiss={runAfterPicker}>
-        <BottomSheet title="Choose session" closeLabel="Close session picker" disabled={isStarting} onClose={() => setShowWorkoutPicker(false)}>
-          <ScrollView style={{ flexShrink: 1 }} {...keyboardDismissProps}>
-            {workoutOptions.map((option) => {
-              const names = plannedExercises(option.muscles, option.id).map((item) => exercises.find((exercise) => exercise.id === item.exerciseId)?.name).filter(Boolean);
-              return (
-                <Pressable key={option.id} accessibilityRole="button" accessibilityLabel={`Start ${optionName(option)}${option === suggestedTemplate ? today?.muscles.length ? ", today" : ", up next" : ""}`}
-                  disabled={isStarting || Boolean(startAttempt && startAttempt.optionId !== option.id)} onPress={() => void startWorkout(option)} style={pressableFeedback(styles.ironRow)}>
-                  <View style={styles.optionCopy}>
-                    <Body style={styles.ironRowTitle}>{startAttempt?.optionId === option.id ? `Retry ${option.label}` : option.label}</Body>
-                    <Body numberOfLines={1} style={styles.ironDetail}>{templateWeekday(option.id) ? [optionDay(option), ...names].join(" · ") : names.length ? names.join(" · ") : optionDay(option)}</Body>
-                  </View>
-                  {option === suggestedTemplate ? <View style={styles.optionTag}><Body style={styles.optionTagText}>{today?.muscles.length ? "Today" : "Up next"}</Body></View> : null}
-                </Pressable>
-              );
-            })}
-            <View style={styles.ironDivider} />
-            <Pressable accessibilityRole="button" disabled={isStarting} onPress={startEmptyWorkout} style={pressableFeedback(styles.ironRow)}>
-              <Body style={[styles.optionCopy, styles.ironRowBody]}>Empty workout</Body>
-              <ChevronRight size={20} color={palette.muted} strokeWidth={2.2} />
-            </Pressable>
-            <Pressable accessibilityRole="button" disabled={isStarting} onPress={() => { setShowWorkoutPicker(false); navigation.navigate("Log"); }} style={pressableFeedback(styles.ironRow)}>
-              <Body style={[styles.optionCopy, styles.ironRowBody]}>Log one exercise</Body>
-              <ChevronRight size={20} color={palette.muted} strokeWidth={2.2} />
-            </Pressable>
+      <SheetModal visible={showWorkoutPicker} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowWorkoutPicker(false)} onDismiss={runAfterPicker}>
+        <BottomSheet title="Choose a workout" closeLabel="Close" disabled={isStarting} onClose={() => setShowWorkoutPicker(false)}>
+          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.sheetList} {...keyboardDismissProps}>
+            <Body style={styles.sheetOverline}>{splitOptions.length ? "Your split" : "Ready-made"}</Body>
+            <GroupedList>
+              {workoutOptions.map((option) => {
+                const names = plannedExercises(option.muscles, option.id).map((item) => exercises.find((exercise) => exercise.id === item.exerciseId)?.name).filter(Boolean);
+                const upNext = splitChosen && option === suggestedTemplate;
+                return <ListRow key={option.id} title={startAttempt?.optionId === option.id ? `Retry ${option.label}` : option.label}
+                  subtitle={templateWeekday(option.id) ? [optionDay(option), ...names].join(" · ") : names.length ? names.join(" · ") : splitChosen ? optionDay(option) : null}
+                  value={upNext ? today?.muscles.length ? "Today" : "Up next" : null} valueTone="accent"
+                  accessibilityLabel={`Start ${optionName(option)}${upNext ? today?.muscles.length ? ", today" : ", up next" : ""}`}
+                  onPress={isStarting || Boolean(startAttempt && startAttempt.optionId !== option.id) ? undefined : () => void startWorkout(option)} chevron />;
+              })}
+            </GroupedList>
+            <Body style={styles.sheetOverline}>Without a plan</Body>
+            <GroupedList>
+              <ListRow title="Empty workout" subtitle="Add exercises as you go" onPress={isStarting ? undefined : startEmptyWorkout} chevron />
+              <ListRow title="Log one exercise" subtitle="For something you've already done" onPress={isStarting ? undefined : () => closePickerThen(() => navigation.navigate("Log"))} chevron />
+            </GroupedList>
             {startError ? <Body accessibilityRole="alert" style={styles.ironError}>{startError}</Body> : null}
-            {startAttempt && startError ? <Pressable accessibilityRole="button" disabled={isStarting} onPress={() => void reviewSavedDraft()} style={pressableFeedback(styles.ironRow)}><Body style={styles.ironRowBody}>Review saved workout draft</Body></Pressable> : null}
+            {startAttempt && startError ? <GroupedList><ListRow title="Review saved workout draft" onPress={isStarting ? undefined : () => void reviewSavedDraft()} /></GroupedList> : null}
           </ScrollView>
         </BottomSheet>
-      </Modal>
+      </SheetModal>
     );
     const splitSheet = (
-      <Modal visible={showSplitEditor} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowSplitEditor(false)}>
-        {showSplitEditor ? <SplitEditorSheet days={trainingSplit.days} todayKey={today?.key} syncedFriendNames={syncedFriendNames} onSave={saveSplit} onClose={() => setShowSplitEditor(false)} /> : null}
-      </Modal>
+      <SheetModal visible={showSplitEditor} transparent animationType="none" statusBarTranslucent onRequestClose={() => setShowSplitEditor(false)}>
+        {showSplitEditor ? <SplitEditorSheet days={trainingSplit.days} suggested={!splitChosen} todayKey={today?.key} syncedFriendNames={syncedFriendNames} onSave={saveSplit} onClose={() => setShowSplitEditor(false)} /> : null}
+      </SheetModal>
     );
     if (firstLaunch) {
       return (
         <Screen>
-          <View style={styles.ironIntro}><Title>Train</Title></View>
-          <View style={styles.ironEmpty}>
-            <LogoMark size={96} />
-            <Body style={styles.ironEmptyText}>Log one workout and GROWTH starts drawing your strength line.</Body>
+          <View style={styles.hybridCard}>
+            <View style={styles.ironEmpty}>
+              <PlateGlyph size={44} />
+              <Body accessibilityRole="header" style={styles.cardTitle}>Start your first workout</Body>
+              <Body style={styles.ironEmptyText}>Pick an exercise and log your sets. Next time, GROWTH remembers what you lifted and suggests what to aim for.</Body>
+            </View>
+            <Button label="Start a workout" variant="primary" size="lg" fullWidth disabled={isStarting} loading={isStarting} onPress={startEmptyWorkout} />
+            {startError ? <Body accessibilityRole="alert" style={styles.ironError}>{startError}</Body> : null}
           </View>
-          <Button label="Start an empty workout" variant="primary" size="lg" fullWidth disabled={isStarting} loading={isStarting} onPress={startEmptyWorkout} />
-          {startError ? <Body accessibilityRole="alert" style={styles.ironError}>{startError}</Body> : null}
-          <View>
-            <Pressable accessibilityRole="button" onPress={openSplitEditor} style={pressableFeedback(styles.ironRow)}><Body style={[styles.optionCopy, styles.ironRowBody]}>Pick your split</Body><ChevronRight size={20} color={palette.muted} strokeWidth={2.2} /></Pressable>
-            <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Settings")} style={pressableFeedback(styles.ironRow)}><Body style={[styles.optionCopy, styles.ironRowBody]}>Import a backup</Body><ChevronRight size={20} color={palette.muted} strokeWidth={2.2} /></Pressable>
-          </View>
+          <SectionHeader title="If you'd like" />
+          <GroupedList>
+            <ListRow title="Plan your week" subtitle="Choose what you train on which days" onPress={openSplitEditor} />
+            <ListRow title="Import a backup" subtitle="Bring workouts you've already logged" onPress={() => navigation.navigate("SettingsDetail", { section: "data" } as never)} />
+          </GroupedList>
+          <GroupedList><NutritionRow inList /></GroupedList>
           {splitSheet}
           {sheet}
         </Screen>
@@ -289,82 +334,62 @@ export function HomeScreen() {
     }
     return (
       <Screen>
-        <View style={styles.ironIntro}>
-          <Label>{kicker}</Label>
-          <Title numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Title>
+        <View style={styles.hybridCard}>
+          <Body style={[styles.cardOverline, state === "active" && styles.cardOverlineLive]}>{overline}</Body>
+          <Body accessibilityRole="header" numberOfLines={2} style={styles.cardTitle}>{sessionName}</Body>
+          {stateText ? <Body style={styles.coach}>{stateText}</Body> : null}
+          {state === "planned" && sentence ? <Body style={styles.coach}>{sentence}</Body> : null}
+          {state === "planned" && plannedNames.length > 1 ? <Body numberOfLines={3} style={styles.ironDetail}>{plannedNames.join(", ")}</Body> : null}
+          {state === "planned" ? <Body style={styles.ironDetail}>{footnote || "You'll pick your exercises when you start. GROWTH keeps the list for next time."}</Body> : null}
+          <View style={styles.ironActions}>
+            {state === "active" ? <ResumeButton startedAt={activeWorkout!.startedAt} disabled={isStarting} loading={isStarting} onPress={openWorkout} />
+              : state === "planned" ? <Button label="Start Workout" icon={Play} variant="primary" size="lg" fullWidth disabled={isStarting} loading={isStarting} onPress={openWorkout} />
+              : state === "open" ? <Button label="Start a workout" icon={Play} variant="primary" size="lg" fullWidth disabled={isStarting} loading={isStarting} onPress={startEmptyWorkout} />
+              : state === "done" ? <Button label="See how it went" size="lg" fullWidth onPress={() => finished?.workoutId ? navigation.navigate("WorkoutSummary", { workoutId: finished.workoutId } as never) : navigation.navigate("Logs")} />
+              : <Button label="Train anyway" size="lg" fullWidth disabled={isStarting} loading={isStarting} onPress={() => setShowWorkoutPicker(true)} />}
+            {state === "planned" || state === "open" || state === "done" ? <Pressable accessibilityRole="button" disabled={isStarting} onPress={() => setShowWorkoutPicker(true)} style={pressableFeedback(styles.textButton)}>
+              <Body style={styles.textButtonText}>{state === "done" ? "Start another workout" : state === "open" ? "More ways to start" : "Choose a different workout"}</Body>
+            </Pressable> : null}
+            {startError ? <Body accessibilityRole="alert" style={styles.ironError}>{startError}</Body> : null}
+            {startAttempt && startError ? <Button label="Review saved workout draft" fullWidth disabled={isStarting} onPress={() => void reviewSavedDraft()} /> : null}
+          </View>
         </View>
-        {activeWorkout ? null : isRestDay && nextDay ? (
-          <View style={styles.ironTarget}>
-            <Flag size={20} color={palette.accent} strokeWidth={2.2} />
-            <View style={styles.optionCopy}>
-              <Body style={styles.ironTargetTitle}>{`Next · ${dayName(nextDay.key)}`}</Body>
-              <Body style={styles.ironDetail}>{nextDay.muscles.join(" / ")}</Body>
+        <SectionHeader title="This week" action={hasSplit ? "Edit split" : "Plan your week"} actionLabel={hasSplit ? "Edit weekly split" : "Plan your week"} onAction={openSplitEditor} />
+        <View style={styles.weekRow} accessible accessibilityLabel={`This week. ${week.map((day) => `${dayName(day.key)} ${day.state === "trained" ? "trained" : day.planned ? "planned" : "rest"}${day.date === todayDate ? ", today" : ""}`).join(". ")}`}>
+          {week.map((day) => (
+            <View key={day.key} style={styles.weekCol}>
+              <Body style={[styles.weekLetter, day.date === todayDate && styles.weekLetterToday]}>{day.label.slice(0, 1)}</Body>
+              <View style={[styles.weekDot, day.state === "trained" ? styles.weekTrained : day.date === todayDate ? styles.weekToday : day.planned && day.date > todayDate ? styles.weekPlanned : null]}>
+                {day.state === "trained" ? <Check size={16} color={palette.onAction} strokeWidth={3} />
+                  : <Body maxFontSizeMultiplier={1.3} style={[styles.weekDate, day.date === todayDate && styles.weekDateToday, day.planned && day.date !== todayDate && styles.weekDatePlanned]}>{Number(day.date.slice(8, 10))}</Body>}
+              </View>
             </View>
-          </View>
-        ) : firstExercise && (best !== null || targetLine) ? (
-          <View style={styles.ironTarget} accessible accessibilityLabel={`Target: beat ${best === null ? "your last session" : `${load(best)} estimated one rep max`} on ${firstExercise.name}. ${targetLine}`}>
-            <Flag size={20} color={palette.accent} strokeWidth={2.2} />
-            <View style={styles.optionCopy}>
-              <Body numberOfLines={2} style={styles.ironTargetTitle}>{best === null ? `Beat last time on ${firstExercise.name}` : `Beat ${load(best)} on ${firstExercise.name}`}</Body>
-              {targetLine ? <Body style={styles.ironDetail}>{targetLine.charAt(0).toUpperCase() + targetLine.slice(1)}</Body> : null}
-            </View>
-          </View>
-        ) : null}
-        <View style={styles.ironActions}>
-          {activeWorkout
-            ? <ResumeButton startedAt={activeWorkout.startedAt} disabled={isStarting} loading={isStarting} onPress={openWorkout} />
-            : <Button label={startLabel} variant={isRestDay ? "secondary" : "primary"} size="lg" fullWidth disabled={isStarting} loading={isStarting} onPress={openWorkout} />}
-          {!activeWorkout ? <Button label="Choose session" variant="ghost" fullWidth disabled={isStarting} onPress={() => setShowWorkoutPicker(true)} /> : null}
-          {startError ? <Body accessibilityRole="alert" style={styles.ironError}>{startError}</Body> : null}
-          {startAttempt && startError ? <Button label="Review saved workout draft" fullWidth disabled={isStarting} onPress={() => void reviewSavedDraft()} /> : null}
+          ))}
         </View>
-        <View style={styles.ironWeek} accessible accessibilityLabel={`This week, ${trained} of ${planned} training days done`}>
-          <View style={styles.ironWeekBar}>
-            {week.map((day) => <View key={day.key} style={[styles.ironWeekSegment, day.state === "trained" ? styles.ironTrained : day.state === "today" ? styles.ironToday : null]} />)}
-          </View>
-          <View style={styles.ironWeekCaption}>
-            <Label>{`This week · ${trained} of ${planned}`}</Label>
-            <Label style={styles.ironTodayLabel}>Today</Label>
-          </View>
-        </View>
-        {lifts.length ? (
-          <View style={styles.ironSection}>
-            <SectionTitle>Main lifts</SectionTitle>
-            <View style={styles.ironTiles}>
-              {lifts.map((lift) => {
-                const up = lift.delta >= 0.5;
-                return (
-                  <Pressable key={lift.exerciseId} accessibilityRole="button" accessibilityLabel={`${lift.name}, estimated one rep max ${load(lift.e1RM)} ${unitSystem === "kg" ? "kilograms" : "pounds"}, ${up ? `up ${load(lift.delta)}` : "steady"} over 90 days`}
-                    onPress={() => navigation.navigate("Progress", { exerciseId: lift.exerciseId, tab: "strength" } as never)} style={pressableFeedback(styles.ironTile)}>
-                    <Label numberOfLines={1}>{lift.name}</Label>
-                    <Body maxFontSizeMultiplier={ironNumberScaleCap} style={styles.ironTileNumber}>{load(lift.e1RM)}</Body>
-                    <Svg width="100%" height={22} viewBox="0 0 100 22" preserveAspectRatio="none">
-                      <Path d={sparkPath(lift.values, 100, 20)} transform="translate(0 1)" fill="none" stroke={up ? palette.accent : palette.muted} strokeWidth={2} vectorEffect="non-scaling-stroke" />
-                    </Svg>
-                    <Label style={up ? styles.ironUp : undefined}>{`${up ? "+" : ""}${load(lift.delta)} ${unitSystem} · 90d`}</Label>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-        <View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Weigh in${weighIn?.weight != null ? `, last ${formatBodyWeight(weighIn.weight, bodyUnits?.weight ?? "lb")}` : ""}`} onPress={() => navigation.navigate("Record")} style={pressableFeedback(styles.ironRow)}>
-            <Label style={styles.optionCopy}>Weigh in</Label>
-            {weighIn?.weight != null ? <Body style={styles.ironRowValue}>{formatBodyWeight(weighIn.weight, bodyUnits?.weight ?? "lb")}</Body> : null}
-            <ChevronRight size={20} color={palette.muted} strokeWidth={2.2} />
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate("BodyCheckIn", { checkInId: undefined })} style={pressableFeedback(styles.ironRow)}>
-            <Label style={styles.optionCopy}>Check-in</Label>
-            <Body style={styles.ironDetail}>Weight &amp; tape</Body>
-            <ChevronRight size={20} color={palette.muted} strokeWidth={2.2} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit weekly split" onPress={openSplitEditor} style={pressableFeedback(styles.ironRow)}>
-            <Label style={styles.optionCopy}>Weekly split</Label>
-            <Body style={styles.ironDetail}>{`${trainingSplit.days.filter((day) => day.muscles.length).length} days${syncedFriendNames.length ? ` · shared` : ""}`}</Body>
-            <ChevronRight size={20} color={palette.muted} strokeWidth={2.2} />
-          </Pressable>
-        </View>
+        {hasSplit ? <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.weekKey}>
+          <View style={[styles.weekKeyDot, styles.weekTrained]} /><Body style={styles.ironDetail}>Trained</Body>
+          <View style={[styles.weekKeyDot, styles.weekPlanned]} /><Body style={styles.ironDetail}>Planned</Body>
+        </View> : null}
+        {highlights.length ? <>
+          <SectionHeader title="Recent wins" />
+          <GroupedList>
+            {highlights.map((item) => (
+              <ListRow key={item.exerciseId} title={item.name}
+                subtitle={`${item.kind === "new_best" ? "New record" : "Better than your recent sessions"} · ${item.date === todayDate ? "today" : formatWeekdayShort(item.date)}`}
+                value={item.kind === "new_best" ? `${Math.round(weightFromStorageUnit(item.e1RM, unitSystem))} ${unitSystem} est. max` : null} valueTone="ink"
+                leading={item.kind === "new_best" ? <PlateGlyph size={20} /> : <TrendingUp size={20} color={palette.accent} strokeWidth={2.4} />}
+                onPress={() => navigation.navigate("ProgressDetail", { tab: "strength", exerciseId: item.exerciseId } as never)} />
+            ))}
+          </GroupedList>
+        </> : null}
+        <SectionHeader title="Body and food" />
+        <GroupedList>
+          <ListRow title="Bodyweight" subtitle={weighInText}
+            trailing={<Pressable accessibilityRole="button" accessibilityLabel="Body check-in" onPress={() => navigation.navigate("BodyCheckIn", { checkInId: undefined })} hitSlop={{ top: 6, bottom: 6 }} style={pressableFeedback(styles.checkIn)}>
+              <Body maxFontSizeMultiplier={1.5} style={styles.checkInText}>Weigh in</Body>
+            </Pressable>} />
+          <NutritionRow inList />
+        </GroupedList>
         {splitSheet}
         {sheet}
       </Screen>
@@ -408,6 +433,7 @@ export function HomeScreen() {
           <Body>Your growth at a glance</Body>
         </Pressable>
       </View>
+      <NutritionRow />
 
       <Panel>
         <View style={styles.headerRow}>
@@ -488,13 +514,13 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   intro: { gap: spacing.sm, paddingVertical: spacing.sm },
   heroPanel: { gap: spacing.xl, borderColor: palette.accentSoft, backgroundColor: palette.surface },
   heroTitle: { fontSize: 27, marginTop: spacing.sm },
-  heroIcon: { width: 52, height: 52, backgroundColor: palette.accentSoft, borderRadius: isIron ? ironMetrics.radius : 16, alignItems: "center", justifyContent: "center" },
+  heroIcon: { width: 52, height: 52, backgroundColor: palette.accentSoft, borderRadius: isIron ? hybridMetrics.radius : 16, alignItems: "center", justifyContent: "center" },
   shortcuts: { flexDirection: "row", gap: spacing.md },
-  shortcut: { flex: 1, minWidth: 0, borderRadius: isIron ? ironMetrics.radius : 18, borderWidth: 1, borderColor: palette.border, padding: spacing.lg, backgroundColor: palette.surface, gap: spacing.sm },
-  shortcutIcon: { width: 36, height: 36, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.accentSoft, alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
+  shortcut: { flex: 1, minWidth: 0, borderRadius: isIron ? hybridMetrics.radius : 18, borderWidth: 1, borderColor: palette.border, padding: spacing.lg, backgroundColor: palette.surface, gap: spacing.sm },
+  shortcutIcon: { width: 36, height: 36, borderRadius: isIron ? hybridMetrics.radius : 12, backgroundColor: palette.accentSoft, alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
   shortcutGlyph: { fontSize: 24, lineHeight: 28, color: palette.accent },
   week: { flexDirection: "row", gap: spacing.xs, justifyContent: "space-between" },
-  weekDay: { flex: 1, minWidth: 0, minHeight: 60, alignItems: "center", justifyContent: "center", gap: spacing.md, borderRadius: isIron ? ironMetrics.radius : 12 },
+  weekDay: { flex: 1, minWidth: 0, minHeight: 60, alignItems: "center", justifyContent: "center", gap: spacing.md, borderRadius: isIron ? hybridMetrics.radius : 12 },
   today: { backgroundColor: palette.accent },
   todayText: { color: palette.surface },
   dayDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.border },
@@ -503,12 +529,12 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   scheduleMuscles: { flex: 1, textAlign: "right" },
   updatedText: { fontSize: 12 },
   historyLink: { flexDirection: "row", minHeight: 48, alignItems: "center", justifyContent: "center", gap: spacing.sm },
-  bodyButton: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 8 },
+  bodyButton: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? hybridMetrics.radius : 8 },
   headerRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md },
   headerCopy: { flex: 1, gap: spacing.xs },
   startButton: {
     minHeight: 52,
-    borderRadius: isIron ? ironMetrics.radius : 14,
+    borderRadius: isIron ? hybridMetrics.radius : 14,
     backgroundColor: palette.accent,
     alignItems: "center",
     justifyContent: "center",
@@ -522,17 +548,39 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     previewRow: { flexDirection: "row", gap: spacing.md, paddingVertical: spacing.sm },
   previewTitle: { color: palette.ink, fontWeight: "900" },
   workoutList: { gap: spacing.sm, paddingHorizontal: spacing.sm, paddingTop: spacing.xs },
-  workoutOption: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: isIron ? ironMetrics.radius : 14, backgroundColor: palette.surfaceAlt },
+  workoutOption: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: isIron ? hybridMetrics.radius : 14, backgroundColor: palette.surfaceAlt },
   optionCopy: { flex: 1, minWidth: 0, gap: 2 },
   optionMeta: { color: palette.muted, fontSize: 13 },
-  optionTag: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: 999, backgroundColor: ironOr(palette.ink, palette.action), ...iron({ borderRadius: ironMetrics.chipRadius }) },
-  optionTagText: { color: ironOr(palette.background, palette.onAction), fontSize: 12, fontWeight: "800", ...iron({ ...ironType.label, fontSize: 12 }) },
+  optionTag: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: 999, backgroundColor: palette.action, ...iron({ borderRadius: hybridMetrics.chipRadius }) },
+  optionTagText: { color: palette.onAction, fontSize: 12, fontWeight: "800", ...iron({ ...hybridType.label, fontSize: 12 }) },
   ironIntro: { gap: spacing.xs, paddingTop: spacing.sm },
-  ironTarget: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: palette.border, borderRadius: ironMetrics.radius },
-  ironTargetTitle: { color: palette.ink, ...ironType.rowValue, textTransform: "uppercase", letterSpacing: 0.5 },
-  ironDetail: { color: palette.muted, ...ironType.detail },
+  hybridCard: { backgroundColor: palette.surface, borderRadius: hybridMetrics.radius, padding: spacing.lg, gap: spacing.sm },
+  cardOverline: { color: palette.muted, ...hybridType.callout, fontWeight: "600" },
+  cardOverlineLive: { color: palette.accent },
+  weekPlanned: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: palette.muted },
+  weekDatePlanned: { color: palette.ink },
+  weekDateToday: { color: palette.accent },
+  weekKey: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 4, marginTop: -spacing.sm },
+  weekKeyDot: { width: 12, height: 12, borderRadius: 6, marginLeft: spacing.sm },
+  cardTitle: { color: palette.ink, ...hybridType.title1 },
+  coach: { color: palette.ink, ...hybridType.body },
+  textButton: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  textButtonText: { color: palette.accent, ...hybridType.body },
+  weekRow: { flexDirection: "row", justifyContent: "space-between", backgroundColor: palette.surface, borderRadius: hybridMetrics.radius, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
+  weekCol: { alignItems: "center", gap: 6, flex: 1 },
+  weekLetter: { color: palette.muted, ...hybridType.footnote, fontWeight: "600" },
+  weekLetterToday: { color: palette.accent },
+  weekDot: { width: 34, height: 34, borderRadius: 17, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  weekTrained: { backgroundColor: palette.accent },
+  weekToday: { backgroundColor: "transparent", borderWidth: 2, borderColor: palette.accent },
+  weekDate: { color: palette.muted, ...hybridType.footnote, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  checkIn: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: palette.accentSoft, alignItems: "center", justifyContent: "center" },
+  checkInText: { color: palette.accent, ...hybridType.callout, fontWeight: "600" },
+  sheetList: { gap: spacing.sm, paddingBottom: spacing.lg },
+  sheetOverline: { color: palette.muted, ...hybridType.callout, fontWeight: "600", paddingHorizontal: 4, marginTop: spacing.sm },
+  ironDetail: { color: palette.muted, ...hybridType.footnote },
   ironActions: { gap: spacing.xs },
-  ironError: { color: palette.danger, ...ironType.detail },
+  ironError: { color: palette.danger, ...hybridType.footnote },
   ironWeek: { gap: spacing.sm },
   ironWeekBar: { flexDirection: "row", gap: 4 },
   ironWeekSegment: { flex: 1, height: 6, backgroundColor: palette.surfaceAlt },
@@ -540,17 +588,12 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   ironToday: { backgroundColor: palette.ink },
   ironWeekCaption: { flexDirection: "row", justifyContent: "space-between" },
   ironTodayLabel: { color: palette.ink },
-  ironSection: { gap: spacing.md },
-  ironTiles: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
-  ironTile: { width: "47%", flexGrow: 1, gap: spacing.xs, paddingVertical: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
-  ironTileNumber: { color: palette.ink, ...ironType.number },
-  ironUp: { color: palette.accent },
   ironRow: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: palette.border },
-  ironRowTitle: { color: palette.ink, ...ironFont.heavy, fontSize: 22, lineHeight: 26, textTransform: "uppercase", letterSpacing: 0.5 },
-  ironRowBody: { color: palette.ink, ...ironType.body },
-  ironRowValue: { color: palette.ink, ...ironType.rowValue },
+  ironRowTitle: { color: palette.ink, ...hybridType.headline },
+  ironRowBody: { color: palette.ink, ...hybridType.body },
+  ironRowValue: { color: palette.ink, ...hybridType.setValue, fontSize: 18, lineHeight: 22 },
   ironDivider: { height: spacing.lg },
   ironEmpty: { alignItems: "center", gap: spacing.lg, paddingVertical: spacing.xl },
-  ironEmptyText: { color: palette.muted, ...ironType.body, textAlign: "center", maxWidth: 300 },
+  ironEmptyText: { color: palette.muted, ...hybridType.body, textAlign: "center", maxWidth: 300 },
   optionTitle: { color: palette.ink, fontWeight: "900" },
 }));

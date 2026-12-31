@@ -14,11 +14,12 @@ import { Body, Label, SectionTitle } from "@/components/Text";
 import { useReportContext } from "@/hooks/useReportContext";
 import { addCalendarDays } from "@/domain/calendar";
 import { normalizeBodyWeightLogs } from "@/services/body/bodyWeightService";
+import { HybridBodyweightScreen } from "@/screens/Progress/HybridBody";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { BodyWeightLog } from "@/types";
 import { formatCompactDate, formatShortDate, todayIso } from "@/utils/date";
 import { deleteWithConfirmation } from "@/utils/deletion";
-import { ironMetrics, isIron } from "@/utils/ironTheme";
+import { hybridMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
@@ -26,7 +27,9 @@ import { bodyWeightFromStorageUnit, formatBodyWeight } from "@/utils/units";
 
 type BodyweightRange = ChartRange;
 
-export function BodyweightScreen({ progressTabs }: { progressTabs?: ReactNode } = {}) {
+export const BodyweightScreen = isIron ? HybridBodyweightScreen : ClassicBodyweightScreen;
+
+function ClassicBodyweightScreen({ progressTabs }: { progressTabs?: ReactNode } = {}) {
   const { palette, styles } = useStyles();
   const navigation = useNavigation<{ navigate: (route: string, params: { checkInId?: number }) => void }>();
   const logs = useFitnessStore((state) => state.bodyWeightLogs);
@@ -215,7 +218,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
-    borderRadius: isIron ? ironMetrics.radius : 10,
+    borderRadius: isIron ? hybridMetrics.radius : 10,
     backgroundColor: palette.action,
     ...fastTouchStyle
   },
@@ -233,7 +236,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minWidth: 0,
     gap: 2,
     padding: spacing.md,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     backgroundColor: palette.surfaceAlt
   },
   statValue: {
@@ -309,7 +312,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   iconButton: {
     width: 40,
     height: 40,
-    borderRadius: isIron ? ironMetrics.radius : 10,
+    borderRadius: isIron ? hybridMetrics.radius : 10,
     backgroundColor: palette.surfaceAlt,
     alignItems: "center",
     justifyContent: "center",

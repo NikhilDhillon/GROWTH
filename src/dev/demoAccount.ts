@@ -95,18 +95,32 @@ export function buildDemoImport(today = todayIso(), weeks = 18) {
   return JSON.stringify({ schemaVersion: 2, unit: "lb", bodyweightUnit: "lb", bodyMeasurementUnit: "in", bodyweight, bodyMeasurements, workouts });
 }
 
+/** Nutrition fixtures load lazily so the import-only paths (and their tests) never open device storage. */
+async function seedNutrition() {
+  try {
+    const { seedDemoNutrition } = await import("@/dev/nutritionSeed");
+    seedDemoNutrition(useFitnessStore.getState().currentUser?.id);
+  } catch {
+    // Demo nutrition is optional; training data still loads.
+  }
+}
+
 /** Signs into the demo profile, creating and filling it on first use. Returns a user-facing error, if any. */
 export async function loadDemoAccount(): Promise<string | null> {
   const store = useFitnessStore.getState;
   await store().login({ email: demoAccount.email, password: demoAccount.password });
-  if (store().currentUser) return null;
+  if (store().currentUser) {
+    await seedNutrition();
+    return null;
+  }
   useFitnessStore.setState({ authError: null });
   await store().register({ ...demoAccount });
   if (!store().currentUser) return store().authError ?? "Could not create the demo account.";
   try {
     const preview = parseImportData(buildDemoImport(), store().exercises);
     await store().importTrainingData({ ...preview, expectedAccountId: store().currentUser?.id });
-    useFitnessStore.setState({ operationNotice: "Demo account loaded with 18 weeks of training, weigh-ins and tape measurements." });
+    await seedNutrition();
+    useFitnessStore.setState({ operationNotice: "Demo account loaded with 18 weeks of training, weigh-ins, tape measurements and sample nutrition." });
     return null;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load demo data.";

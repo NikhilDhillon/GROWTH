@@ -6,13 +6,14 @@ import { LogoMark } from "@/components/LogoMark";
 import { Panel } from "@/components/Panel";
 import { Screen } from "@/components/Screen";
 import { Body, Label, SectionTitle, Title } from "@/components/Text";
+import { HybridAuth, type AuthMode } from "@/screens/Auth/HybridAuth";
 import { demoAccountAvailable, loadDemoAccount } from "@/dev/demoAccount";
 import { useFitnessStore } from "@/store/useFitnessStore";
-import { iron, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
+import { iron, hybridMetrics, ironOr, hybridType, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 
-type Mode = "login" | "register" | "reset" | "update";
+type Mode = AuthMode;
 
 export function AuthScreen({ forcePasswordUpdate = false, onPasswordUpdated }: { forcePasswordUpdate?: boolean; onPasswordUpdated?: () => void }) {
   const { palette, styles } = useStyles();
@@ -48,7 +49,8 @@ export function AuthScreen({ forcePasswordUpdate = false, onPasswordUpdated }: {
       setSubmissionError("Enter your password.");
       return;
     }
-    if ((isUpdating || isRegistering) && password !== confirmPassword) {
+    // Phones show the password instead of asking for it twice.
+    if (!isIron && (isUpdating || isRegistering) && password !== confirmPassword) {
       setSubmissionError("Passwords do not match.");
       return;
     }
@@ -101,6 +103,9 @@ export function AuthScreen({ forcePasswordUpdate = false, onPasswordUpdated }: {
     setSubmissionError(null);
     setMode(nextMode);
   }
+
+  if (isIron) return <HybridAuth mode={mode} name={name} email={email} password={password} busy={isSubmitting} error={submissionError ?? authError} notice={authNotice} demoAvailable={demoAccountAvailable()}
+    onMode={switchMode} onName={(value) => { setSubmissionError(null); setName(value); }} onEmail={(value) => { setSubmissionError(null); setEmail(value); }} onPassword={(value) => { setSubmissionError(null); setPassword(value); }} onSubmit={() => void handleSubmit()} onDemo={() => void openDemo()} />;
 
   return (
     // Screen scrolls the form clear of the keyboard and hides it on a tap or drag outside the fields.
@@ -190,7 +195,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     padding: spacing.lg,
-    borderRadius: isIron ? ironMetrics.radius : 18,
+    borderRadius: isIron ? hybridMetrics.radius : 18,
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: palette.border
@@ -220,14 +225,14 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexDirection: "row",
     padding: 3,
     gap: 3,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     backgroundColor: palette.surfaceAlt,
     ...iron({ backgroundColor: "transparent", padding: 0, gap: spacing.lg, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: palette.border })
   },
   modeButton: {
     flex: 1,
     minHeight: 40,
-    borderRadius: isIron ? ironMetrics.radius : 9,
+    borderRadius: isIron ? hybridMetrics.radius : 9,
     alignItems: "center",
     justifyContent: "center",
     ...iron({ flex: 0, minHeight: 44, borderRadius: 0, borderBottomWidth: 3, borderBottomColor: "transparent", marginBottom: -1 })
@@ -239,7 +244,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   modeText: {
     color: palette.muted,
     fontWeight: "700",
-    ...iron({ ...ironType.label, fontSize: 16, lineHeight: 20 })
+    ...iron({ ...hybridType.label, fontSize: 16, lineHeight: 20 })
   },
   modeTextActive: {
     color: ironOr(palette.ink, palette.onAction)
@@ -262,7 +267,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minHeight: 48,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     paddingHorizontal: spacing.md,
     color: palette.ink,
     backgroundColor: palette.surface,
@@ -279,7 +284,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   primaryButton: {
     minHeight: 50,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",

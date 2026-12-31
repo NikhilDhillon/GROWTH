@@ -7,10 +7,15 @@ vi.mock("@/hooks/useReportContext", () => ({ useReportContext: (_account: unknow
 vi.mock("@/store/useFitnessStore", () => ({ useFitnessStore: (select: (s: object) => unknown) => select({ currentUser: { id: "test" } }) }));
 vi.mock("@/components/Text", () => ({ Body: "Body" }));
 vi.mock("@/components/ProgressTabs", () => ({ ProgressTabs: "ProgressTabs" }));
+vi.mock("@/screens/Progress/HybridProgress", () => ({ HybridProgress: "HybridProgress" }));
+vi.mock("@/screens/Progress/HybridLift", () => ({ HybridLiftScreen: "HybridLiftScreen", LiftListScreen: "LiftListScreen" }));
+vi.mock("@/screens/Progress/HybridCompare", () => ({ HybridCompareScreen: "HybridCompareScreen" }));
+vi.mock("@/screens/Progress/HybridBody", () => ({ HybridTapeScreen: "HybridTapeScreen" }));
 vi.mock("@/screens/Analytics/AnalyticsScreen", () => ({ AnalyticsScreen: "AnalyticsScreen" }));
 vi.mock("@/screens/BulkAnalytics/BulkAnalyticsScreen", () => ({ BulkAnalyticsScreen: "BulkAnalyticsScreen" }));
 vi.mock("@/screens/Bodyweight/BodyweightScreen", () => ({ BodyweightScreen: "BodyweightScreen" }));
 vi.mock("@/screens/BodyMeasurements/BodyMeasurementsScreen", () => ({ BodyMeasurementsScreen: "BodyMeasurementsScreen" }));
+vi.mock("@/screens/Progress/NutritionProgressScreen", () => ({ NutritionProgressScreen: "NutritionProgressScreen" }));
 import { ProgressScreen } from "./ProgressScreen";
 import { BodyProgressScreen } from "./BodyProgressScreen";
 type Element = { type: any; props: any };
@@ -42,4 +47,8 @@ it("keeps both body histories reachable from the same Body destination", () => {
   const weight = elements(screen.props.progressTabs).find((item) => item.type === "Pressable" && item.props.children.props.children === "Bodyweight")!;
   weight.props.onPress();
   expect(BodyProgressScreen().type).toBe("BodyweightScreen");
+});
+it("opens the nutrition review from its link", () => {
+  state.params = { tab: "nutrition" };
+  expect(ProgressScreen().type).toBe("NutritionProgressScreen");
 });

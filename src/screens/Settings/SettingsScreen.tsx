@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Check, ChevronRight, FileUp, LogOut } from "lucide-react-native";
 
@@ -8,75 +8,24 @@ import { Avatar } from "@/components/Avatar";
 import { Panel } from "@/components/Panel";
 import { Screen } from "@/components/Screen";
 import { Body, Label, SectionTitle } from "@/components/Text";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { categoryForExercise, guidedCategoryLabels } from "@/constants/guidedWorkout";
 import { ImportPreview, parseImportData } from "@/services/import/importService";
 import { verdictExplanation } from "@/services/strength/sessionVerdict";
 import { useFitnessStore } from "@/store/useFitnessStore";
+import { HybridProfileScreen } from "@/screens/Settings/HybridSettings";
+import { confirmLookChange, formatRestChoice, restChoices, sampleImportJson } from "@/screens/Settings/settingsShared";
+import { NutritionSettingsPanel } from "@/screens/Nutrition/NutritionSettingsPanel";
 import { GuidedExerciseCategory, GuidedWorkoutPreferences } from "@/types";
-import { AppLook, appLook, iron, ironMetrics, ironOr, ironType, isIron, isPhone, saveAppLook } from "@/utils/ironTheme";
+import { saveColorScheme, storedColorScheme, type ColorSchemeChoice } from "@/utils/colorScheme";
+import { appLook, iron, hybridMetrics, hybridType, isIron, isPhone } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback } from "@/utils/touch";
 
-const sampleImportJson = `{
-  "schemaVersion": 2,
-  "unit": "lb",
-  "bodyweightUnit": "kg",
-  "bodyMeasurementUnit": "in",
-  "bodyweight": [
-    { "date": "2026-05-24", "weight": 82.4 }
-  ],
-  "bodyMeasurements": [
-    {
-      "date": "2026-05-24",
-      "weight": 82.4,
-      "notes": "Morning check-in",
-      "measurements": {
-        "chest": 40.2,
-        "waist": 32.4,
-        "arm_flexed": { "left": 14.1, "right": 14.3 }
-      }
-    }
-  ],
-  "workouts": [
-    {
-      "date": "2026-05-24",
-      "notes": "Imported push day",
-      "externalId": "optional-stable-id",
-      "exercises": [
-        {
-          "name": "Barbell Bench Press",
-          "sets": [
-            { "reps": 5, "weight": 225, "rir": 2 },
-            { "reps": 5, "weight": 225 }
-          ]
-        }
-      ]
-    }
-  ]
-}`;
-
-/** Flow mode's rest lengths to choose from, 1:30 to 5:00. */
-const restChoices = [90, 120, 150, 180, 240, 300];
-
-function formatRestChoice(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-/** Styles are built when the app loads, so a new look applies after GROWTH restarts. */
-function confirmLookChange(look: AppLook, label: string) {
-  Alert.alert(`Switch to ${label}?`, "GROWTH restarts to apply the new look. Your data and any workout in progress stay as they are.", [
-    { text: "Cancel", style: "cancel" },
-    { text: "Restart", onPress: () => {
-      saveAppLook(look);
-      void import("expo").then(({ reloadAppAsync }) => reloadAppAsync("Switching look"))
-        .catch(() => Alert.alert("Close and reopen GROWTH", `${label} applies the next time GROWTH opens.`));
-    } }
-  ]);
-}
-
-export function SettingsScreen() {
+function ClassicSettingsScreen() {
   const { palette, styles } = useStyles();
+  const [colorScheme, setColorScheme] = useState<ColorSchemeChoice>(storedColorScheme);
   const navigation = useNavigation<{ navigate: (route: string) => void }>();
   const exercises = useFitnessStore((state) => state.exercises);
   const currentUser = useFitnessStore((state) => state.currentUser);
@@ -230,14 +179,17 @@ export function SettingsScreen() {
         </DetailsDisclosure>
       </Panel>
 
+      <NutritionSettingsPanel />
+
       {isPhone ? <Panel>
-        <SectionTitle>Look</SectionTitle>
+        <SectionTitle>Appearance</SectionTitle>
         <Body style={styles.importNotice}>
-          {isIron ? "Iron: dark, condensed type, one orange accent, and flow as the default way to log."
+          {isIron ? "Hybrid: one orange accent on warm white in light mode or black in dark mode, following your phone, and the one-lift logger."
             : "Classic: the original GROWTH look, the same as the website."}
         </Body>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Look" style={styles.unitRow}>
-          {([["iron", "Iron"], ["classic", "Classic"]] as const).map(([look, label]) => (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Appearance" style={styles.unitRow}>
+          {/* The stored value stays "iron" so existing choices carry over. */}
+          {([["iron", "Hybrid"], ["classic", "Classic"]] as const).map(([look, label]) => (
             <Pressable key={look} accessibilityRole="radio" accessibilityState={{ checked: appLook === look }}
               onPress={() => { if (appLook !== look) confirmLookChange(look, label); }}
               style={[styles.unitButton, appLook === look && styles.unitButtonActive]}>
@@ -245,11 +197,18 @@ export function SettingsScreen() {
             </Pressable>
           ))}
         </View>
+        {isIron ? <>
+          <Label>Light or dark</Label>
+          <SegmentedControl accessibilityLabel="Light or dark" value={colorScheme} onChange={(choice) => { setColorScheme(choice); saveColorScheme(choice); }}
+            options={[{ key: "system", label: "System" }, { key: "light", label: "Light" }, { key: "dark", label: "Dark" }]} />
+          <Body style={styles.importNotice}>{colorScheme === "system" ? "Follows your phone's light and dark setting." : `GROWTH stays ${colorScheme}, whatever your phone is set to. The Live Activity still follows your phone.`}</Body>
+        </> : null}
       </Panel> : null}
 
       <Panel>
         <SectionTitle>Workout logging</SectionTitle>
-        <Body style={styles.importNotice}>
+        {/* Hybrid phones always log in the one-lift logger, so only the rest length is a choice there. */}
+        {isIron ? null : <><Body style={styles.importNotice}>
           {logging.flowMode
             ? "Flow mode: each set starts from your last session. Turn the dial to change weight or reps, then tap Done; rest starts on its own."
             : "Classic: edit every set in a list, then save the exercise."}
@@ -265,8 +224,8 @@ export function SettingsScreen() {
               <Body style={[styles.unitText, logging.flowMode === flowMode && styles.unitTextActive]}>{label}</Body>
             </Pressable>
           ))}
-        </View>
-        {logging.flowMode ? <>
+        </View></>}
+        {logging.flowMode || isIron ? <>
           <Label>Rest between sets</Label>
           <View accessibilityRole="radiogroup" accessibilityLabel="Rest between sets" style={styles.unitRow}>
             {restChoices.map((seconds) => {
@@ -283,7 +242,7 @@ export function SettingsScreen() {
               );
             })}
           </View>
-          <Body style={styles.importNotice}>Every rest starts here. Turning the ring during a rest changes only that rest.</Body>
+          <Body style={styles.importNotice}>{isIron ? "Every rest starts here. −15 and +15 during a rest change only that rest." : "Every rest starts here. Turning the ring during a rest changes only that rest."}</Body>
         </> : null}
         {loggingError ? <Body accessibilityRole="alert">{loggingError}</Body> : null}
       </Panel>
@@ -398,6 +357,9 @@ export function SettingsScreen() {
   );
 }
 
+/** Hybrid phones get the grouped Profile; Classic and the website keep the one long page. */
+export const SettingsScreen = isIron ? HybridProfileScreen : ClassicSettingsScreen;
+
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   formulaDetails: {
     gap: spacing.sm
@@ -416,14 +378,14 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     color: palette.ink,
     fontSize: 16,
     fontWeight: "700",
-    ...iron({ ...ironType.rowValue })
+    ...iron({ ...hybridType.setValue })
   },
   logoutButton: {
     ...iron({ minHeight: 52, borderColor: palette.danger }),
     alignSelf: isIron ? "stretch" : "flex-start",
     minHeight: 40,
     paddingHorizontal: spacing.md,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -435,13 +397,13 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   logoutText: {
     color: palette.danger,
     fontWeight: "700",
-    ...iron({ ...ironType.button, fontSize: 17, lineHeight: 20 })
+    ...iron({ ...hybridType.headline, fontSize: 17, lineHeight: 20 })
   },
   importInput: {
     minHeight: 132,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     backgroundColor: palette.surfaceAlt,
     color: palette.ink,
     padding: spacing.md,
@@ -461,7 +423,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   secondaryButton: {
     minHeight: 44,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -478,7 +440,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   importButton: {
     minHeight: 44,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
@@ -493,7 +455,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   importButtonText: {
     color: palette.onAction,
     fontWeight: "900",
-    ...iron({ ...ironType.button, fontSize: 17, lineHeight: 20 })
+    ...iron({ ...hybridType.headline, fontSize: 17, lineHeight: 20 })
   },
   importNotice: {
     color: palette.muted,
@@ -514,7 +476,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     paddingHorizontal: spacing.sm
@@ -536,22 +498,22 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   unitButton: {
     flex: 1,
     minHeight: 44,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
     justifyContent: "center"
   },
   unitButtonActive: {
-    backgroundColor: ironOr(palette.ink, palette.action),
-    borderColor: ironOr(palette.ink, palette.action)
+    backgroundColor: palette.action,
+    borderColor: palette.action
   },
   unitText: {
     color: palette.ink,
     fontWeight: "900",
-    ...iron({ ...ironType.label, fontSize: 16, lineHeight: 20 })
+    ...iron({ ...hybridType.label, fontSize: 16, lineHeight: 20 })
   },
   unitTextActive: {
-    color: ironOr(palette.background, palette.onAction)
+    color: palette.onAction
   }
 }));

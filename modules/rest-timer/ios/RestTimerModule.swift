@@ -100,7 +100,7 @@ enum WorkoutActivityController {
       restEndsAt: record.restEndsAt.map { Date(timeIntervalSince1970: $0 / 1000) },
       canLog: record.canLog
     )
-    // When the rest runs out the system redraws the activity, which then drops the countdown and SKIP
+    // When the rest runs out the system redraws the activity, which then drops the countdown and Skip
     // even if the app is asleep.
     let restEnds = state.restEndsAt.flatMap { $0 > Date() ? $0 : nil }
     let content = ActivityContent(state: state, staleDate: restEnds)

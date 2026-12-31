@@ -20,9 +20,13 @@ vi.mock("@react-navigation/native-stack", () => ({ createNativeStackNavigator: (
 vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("react-native", () => ({ useColorScheme: () => "light", ActivityIndicator: "ActivityIndicator", Modal: "Modal", Platform: { OS: "web", select: (values: { web: unknown }) => values.web }, Pressable: "Pressable", ScrollView: "ScrollView", Text: "Text", View: "View", StyleSheet: { create: (value: unknown) => value }, useWindowDimensions: () => ({ width: 390 }) }));
 vi.mock("react-native-safe-area-context", () => ({ SafeAreaProvider: "SafeAreaProvider", SafeAreaView: "SafeAreaView", useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-vi.mock("lucide-react-native", () => Object.fromEntries(["ArrowLeft", "BarChart3", "Dumbbell", "Home", "LineChart", "ListChecks", "Menu", "Plus", "Scale", "Settings", "Users", "X"].map((key) => [key, key])));
+vi.mock("lucide-react-native", () => Object.fromEntries(["ArrowLeft", "BarChart3", "CalendarDays", "ChevronLeft", "Dumbbell", "Home", "House", "LineChart", "ListChecks", "Menu", "Plus", "Scale", "Settings", "TrendingUp", "Users", "X"].map((key) => [key, key])));
 vi.mock("@/components/LogoMark", () => ({ LogoMark: "LogoMark" }));
-vi.mock("@/store/useFitnessStore", () => ({ useFitnessStore: (select: (state: object) => unknown) => select({ currentUser: shell.user, loading: false, dataError: shell.dataError }) }));
+vi.mock("@/components/PlateGlyph", () => ({ PlateGlyph: "PlateGlyph" }));
+vi.mock("@/store/useFitnessStore", () => ({ useFitnessStore: Object.assign((select: (state: object) => unknown) => select({ currentUser: shell.user, loading: false, dataError: shell.dataError }),
+  { getState: () => ({ currentUser: shell.user }), subscribe: () => () => undefined }) }));
+vi.mock("@/store/useMachinePhotoStore", () => ({ useMachinePhotoStore: { getState: () => ({ bindAccount: () => undefined }) } }));
+vi.mock("@/store/useNutritionStore", () => ({ useNutritionStore: { getState: () => ({ bindAccount: () => undefined }) } }));
 type Element = { type: any; props: any };
 function elements(node: unknown): Element[] {
   if (Array.isArray(node)) return node.flatMap(elements);
@@ -38,10 +42,11 @@ async function loadApp() {
   // Only the shell is under test; feature screens keep their own interaction tests.
   for (const [folder, name] of [
     ["Home", "HomeScreen"], ["Record", "RecordScreen"], ["Workout", "WorkoutScreen"], ["Exercise", "ExerciseScreen"], ["Bodyweight", "BodyweightScreen"],
-    ["BodyCheckIn", "BodyCheckInScreen"], ["Progress", "ProgressScreen"], ["Settings", "SettingsScreen"],
+    ["BodyCheckIn", "BodyCheckInScreen"], ["Nutrition", "NutritionScreen"], ["Progress", "ProgressScreen"], ["Progress", "RecordsScreen"], ["Settings", "SettingsScreen"],
     ["Settings", "GuidedWorkoutSettingsScreen"], ["Auth", "AuthScreen"], ["Logs", "LogsScreen"], ["Social", "SocialScreen"],
     ["Workout", "GuidedWorkoutScreen"], ["Workout", "WorkoutSummaryScreen"]
-  ]) vi.doMock(`@/screens/${folder}/${name}`, () => ({ [name]: name, ...(name === "GuidedWorkoutScreen" ? { FlowWorkoutScreen: "FlowWorkoutScreen" } : {}) }));
+  ]) vi.doMock(`@/screens/${folder}/${name}`, () => ({ [name]: name, ...(name === "GuidedWorkoutScreen" ? { FlowWorkoutScreen: "FlowWorkoutScreen" } : {}), ...(name === "ProgressScreen" ? { ProgressDetailScreen: "ProgressDetailScreen" } : {}) }));
+  vi.doMock("@/screens/Settings/HybridSettings", () => ({ SettingsDetailScreen: "SettingsDetailScreen" }));
   return (await import("../../App")).default;
 }
 

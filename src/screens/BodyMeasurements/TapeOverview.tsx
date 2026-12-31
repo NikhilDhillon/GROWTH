@@ -7,13 +7,14 @@ import { currentMeasurementChannels, type MeasurementChannel, type MeasurementOv
 import type { BodyFigureChoice, CircumferenceUnit } from "@/types";
 import { BodyMeasurementKey, circumferenceFromStorageUnit, formatCircumferenceChange, roundCircumferenceChange } from "@/utils/bodyMeasurements";
 import { formatCompactDate } from "@/utils/date";
+import { isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 
 const groups = ["Torso", "Arms", "Legs"] as const;
 const nowWidth = 56;
-const changeWidth = 40;
+const changeWidth = isIron ? 58 : 40;
 type BarScale = ReturnType<typeof changeBarScale>;
 
 /** The body on top for the instant picture, with every number in the rows below it. */
@@ -35,12 +36,12 @@ export function TapeOverview({ overview, figure, unit, onOpen }: {
           <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: palette.grew }]} /><Body style={styles.note}>Grew</Body></View>
           <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: palette.shrank }]} /><Body style={styles.note}>Shrank</Body></View>
           <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: palette.steady }]} /><Body style={styles.note}>No change</Body></View>
-          <Body style={styles.note}>Stronger = bigger change</Body>
+          <Body style={styles.note}>{isIron ? "Bolder means a bigger change" : "Stronger = bigger change"}</Body>
         </View>
         <View style={styles.headerRow}>
           <Body numberOfLines={1} style={[styles.note, styles.flex]}>{window ? `${formatCompactDate(window.start)} – ${formatCompactDate(window.end)}` : "No entries in this range"}</Body>
           <Body numberOfLines={1} style={[styles.note, styles.number, { width: nowWidth }]}>Now, {unit}</Body>
-          <Body accessibilityLabel="Change" numberOfLines={1} style={[styles.note, styles.number, { width: changeWidth }]}>Chg</Body>
+          <Body accessibilityLabel="Change" numberOfLines={1} style={[styles.note, styles.number, { width: changeWidth }]}>{isIron ? "Change" : "Chg"}</Body>
         </View>
         {groups.map((group) => {
           const rows = overview.rows.filter((row) => row.group === group);

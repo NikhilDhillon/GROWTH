@@ -38,6 +38,14 @@ if (supabase && nativeApp) {
   });
 }
 
+/**
+ * The configured Supabase client, or null in the local preview. Feature modules with their
+ * own private tables (nutrition, machine photos) use it rather than another client.
+ */
+export function cloudClient(): SupabaseClient | null {
+  return supabase;
+}
+
 type WebDatabase = {
   workoutRecords: WorkoutRecord[];
   workoutReferences: WorkoutEntryReference[];

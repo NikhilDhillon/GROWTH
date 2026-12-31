@@ -1,13 +1,14 @@
 import { Fragment, ReactNode, useRef, useState } from "react";
-import { GestureResponderEvent, Platform, Pressable, StyleSheet, View } from "react-native";
+import { GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Check, Link2, X } from "lucide-react-native";
 
 import { Body } from "@/components/Text";
 import { confirmHaptic, tickHaptic } from "@/utils/haptics";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironMetrics, ironOr } from "@/utils/ironTheme";
+import { iron, hybridMetrics } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
+import { keyboardDismissProps } from "@/utils/keyboard";
 
 export type PlanChip = {
   id: string;
@@ -34,7 +35,7 @@ const slop = 8;
  * or drop it onto another to make a superset. Linked chips sit in one outline,
  * and the link between them splits them again.
  */
-export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPair, onUnlink, trailing }: {
+export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPair, onUnlink, trailing, layout = "wrap" }: {
   items: PlanChip[];
   disabled: boolean;
   onActivate: (id: string) => void;
@@ -44,7 +45,10 @@ export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPai
   onUnlink: (id: string) => void;
   /** e.g. the add-an-exercise chip. */
   trailing?: ReactNode;
+  /** "strip": one scrolling row of 32 pt chips, the Hybrid logger's exercise strip, with no remove buttons. */
+  layout?: "wrap" | "strip";
 }) {
+  const strip = layout === "strip";
   const { palette, styles } = useStyles();
   const nodes = useRef(new Map<string, View | null>());
   const rects = useRef(new Map<string, Rect>());
@@ -142,9 +146,16 @@ export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPai
   }
 
   function chip(item: PlanChip) {
+    if (item.status === "done" && strip) return (
+      <Pressable key={item.id} ref={(node) => { nodes.current.set(item.id, node as unknown as View); }} accessibilityRole="button" accessibilityLabel={`${item.name}, done`} accessibilityHint="Shows its saved sets"
+        hitSlop={{ top: 6, bottom: 6 }} onPress={() => onActivate(item.id)} style={pressableFeedback([styles.chip, styles.chipDone, styles.stripChip])}>
+        <Check size={14} color={palette.accent} strokeWidth={3} />
+        <Body numberOfLines={1} style={styles.doneText}>{item.name}</Body>
+      </Pressable>
+    );
     if (item.status === "done") return (
       <View key={item.id} ref={(node) => { nodes.current.set(item.id, node); }} style={[styles.chip, styles.chipDone]}>
-        <Check size={14} color={palette.success} />
+        <Check size={14} color={palette.success} strokeWidth={2} />
         <Body numberOfLines={1} style={styles.doneText}>{item.name}</Body>
       </View>
     );
@@ -159,7 +170,7 @@ export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPai
         onResponderRelease={release}
         onResponderTerminate={cancel}
         onResponderTerminationRequest={() => !press.current?.dragging}
-        style={[styles.chip, current && styles.chipCurrent, hover === "pair" && styles.chipTarget, lifted && styles.chipLifted,
+        style={[styles.chip, strip && styles.stripChip, current && styles.chipCurrent, hover === "pair" && styles.chipTarget, lifted && styles.chipLifted,
           lifted && { transform: [{ translateX: drag!.dx }, { translateY: drag!.dy }] }]}>
         {hover === "before" || hover === "after" ? <View style={[styles.insert, hover === "before" ? styles.insertBefore : styles.insertAfter]} /> : null}
         {/* The name is the button for screen readers; the remove button beside it stays reachable on its own. */}
@@ -170,10 +181,10 @@ export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPai
           style={styles.label}>
           <Body numberOfLines={1} style={[styles.chipText, current && styles.chipCurrentText]}>{item.logged ? `${item.name} · ${item.logged}` : item.name}</Body>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.name} from today's plan`} hitSlop={touchHitSlop} disabled={disabled}
+        {strip ? null : <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.name} from today's plan`} hitSlop={touchHitSlop} disabled={disabled}
           onPress={() => onRemove(item.id)} style={pressableFeedback(styles.remove)}>
-          <X size={14} color={current ? ironOr(palette.background, palette.onAction) : palette.muted} />
-        </Pressable>
+          <X size={14} color={current ? palette.onAction : palette.muted} />
+        </Pressable>}
       </View>
     );
   }
@@ -186,8 +197,8 @@ export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPai
     else runs.push([item]);
   }
 
-  return (
-    <View style={styles.chips}>
+  const content = (
+    <View style={strip ? styles.stripRow : styles.chips}>
       {runs.map((run) => run.length < 2 ? chip(run[0]) : (
         <View key={`group-${run[0].id}`} style={styles.group}>
           {run.map((item, index) => <Fragment key={item.id}>
@@ -202,26 +213,31 @@ export function PlanChips({ items, disabled, onActivate, onRemove, onMove, onPai
       {trailing}
     </View>
   );
+  if (!strip) return content;
+  return <ScrollView horizontal {...keyboardDismissProps} showsHorizontalScrollIndicator={false} scrollEnabled={!drag} contentContainerStyle={styles.stripContent} onScrollBeginDrag={measure}>{content}</ScrollView>;
 }
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  group: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", maxWidth: "100%", gap: 2, padding: 2, borderRadius: 999, borderWidth: 1, borderStyle: "dashed", borderColor: palette.muted, ...iron({ borderRadius: ironMetrics.radius }) },
+  group: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", maxWidth: "100%", gap: 2, padding: 2, borderRadius: 999, borderWidth: 1, borderStyle: "dashed", borderColor: palette.muted, ...iron({ borderRadius: hybridMetrics.radius }) },
   chip: {
     minHeight: 36, maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingLeft: spacing.md, paddingRight: spacing.sm,
     borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface,
-    ...iron({ borderRadius: ironMetrics.chipRadius, backgroundColor: "transparent" }),
+    ...iron({ minHeight: 40, borderRadius: 20, borderWidth: 0, backgroundColor: palette.surface }),
     ...(Platform.OS === "web" ? { touchAction: "none", userSelect: "none", cursor: "grab" } as object : {})
   },
-  chipCurrent: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
+  chipCurrent: { backgroundColor: palette.action, borderColor: palette.action },
+  stripRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  stripContent: { paddingHorizontal: hybridMetrics.margin },
+  stripChip: { minHeight: hybridMetrics.chip, borderRadius: hybridMetrics.chipRadius, borderWidth: 0, backgroundColor: palette.surface, paddingRight: spacing.md },
   chipDone: { backgroundColor: palette.surfaceAlt, borderColor: palette.surfaceAlt, paddingRight: spacing.md },
   chipTarget: { borderColor: palette.ink, backgroundColor: palette.surfaceAlt },
   chipLifted: { zIndex: 10, opacity: 0.92, borderColor: palette.ink },
   label: { flexShrink: 1, minHeight: 34, justifyContent: "center" },
-  chipText: { color: palette.ink, fontWeight: "700", fontSize: 13, flexShrink: 1 },
-  chipCurrentText: { color: ironOr(palette.background, palette.onAction) },
-  doneText: { color: palette.muted, fontWeight: "700", fontSize: 13, flexShrink: 1 },
-  remove: { width: 20, height: 28, alignItems: "center", justifyContent: "center" },
+  chipText: { color: palette.ink, fontWeight: "700", fontSize: 13, flexShrink: 1, ...iron({ fontWeight: "600" as const, fontSize: 15 }) },
+  chipCurrentText: { color: palette.onAction },
+  doneText: { color: palette.muted, fontWeight: "700", fontSize: 13, flexShrink: 1, ...iron({ fontWeight: "600" as const, fontSize: 15 }) },
+  remove: { width: 20, height: 28, alignItems: "center", justifyContent: "center", ...iron({ width: 28, height: 36 }) },
   link: { width: 22, height: 28, alignItems: "center", justifyContent: "center" },
   insert: { position: "absolute", top: 4, bottom: 4, width: 3, borderRadius: 2, backgroundColor: palette.ink },
   insertBefore: { left: -6 },

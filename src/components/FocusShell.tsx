@@ -6,7 +6,7 @@ import { ChevronDown, X } from "lucide-react-native";
 import { Body } from "@/components/Text";
 import { focusChrome, ironFocusChrome } from "@/services/workouts/flowLayout";
 import { useReduceMotion } from "@/components/ironMotion";
-import { iron, ironFont, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
+import { iron, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
@@ -26,9 +26,9 @@ export function FocusShell({ startedAt, now, position, closeLabel = "Workout opt
   /** Changing it fades the content in again, e.g. on a new exercise. */
   stepKey: string;
   children: ReactNode;
-  /** Phones (Iron): leave the screen while the workout keeps running. */
+  /** Phones (Hybrid): leave the screen while the workout keeps running. */
   onMinimise?: () => void;
-  /** Phones (Iron): "Lift 1 of 5", shown with the clock. */
+  /** Phones (Hybrid): "Lift 1 of 5", shown with the clock. */
   liftLabel?: string | null;
 }) {
   const { palette, styles } = useStyles();
@@ -78,10 +78,10 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingTop: spacing.sm, minHeight: focusChrome.bar,
     ...iron({ paddingHorizontal: ironFocusChrome.contentPaddingX - 8, paddingTop: 0, height: ironFocusChrome.bar, gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: palette.border }) },
-  close: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt, ...iron({ width: 44, height: 44, borderRadius: ironMetrics.radius, backgroundColor: "transparent" }) },
-  ironBarTitle: { flex: 1, textAlign: "center", color: palette.ink, ...ironType.label, fontSize: 15, lineHeight: 18, fontVariant: ["tabular-nums"] },
-  ironFinish: { minHeight: 36, minWidth: 64, paddingHorizontal: spacing.md, borderRadius: ironMetrics.radius, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
-  ironFinishText: { color: palette.ink, ...ironFont.heavy, fontSize: 15, lineHeight: 18, letterSpacing: 1.2, textTransform: "uppercase" },
+  close: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: palette.surfaceAlt, ...iron({ width: 44, height: 44, borderRadius: hybridMetrics.radius, backgroundColor: "transparent" }) },
+  ironBarTitle: { flex: 1, textAlign: "center", color: palette.ink, ...hybridType.label, fontSize: 15, lineHeight: 18, fontVariant: ["tabular-nums"] },
+  ironFinish: { minHeight: 36, minWidth: 64, paddingHorizontal: spacing.md, borderRadius: hybridMetrics.radius, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
+  ironFinishText: { color: palette.ink, ...hybridType.headline, fontSize: 15, lineHeight: 20 },
   clock: { color: palette.muted, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
   position: { minWidth: 36, textAlign: "right", color: palette.muted, fontSize: 14, fontWeight: "700" },
   content: { flex: 1, width: "100%", maxWidth: focusChrome.maxContentWidth, alignSelf: "center", paddingHorizontal: focusChrome.contentPaddingX, paddingBottom: focusChrome.contentPaddingBottom,

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { Check, ChevronDown, Copy, Link, RefreshCw, Share2, Trash2, Trophy, UserPlus, Users, X } from "lucide-react-native";
-import { BottomSheet } from "@/components/BottomSheet";
-import { iron, ironFont, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
+import { Check, Copy, Link, RefreshCw, Share2, Trash2, Trophy, UserPlus, Users, X } from "lucide-react-native";
+import { iron, hybridWeight, hybridMetrics, isIron } from "@/utils/ironTheme";
 
 import { Panel } from "@/components/Panel";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -19,6 +18,8 @@ import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
 
+import { HybridFriendsScreen } from "./HybridFriends";
+
 type SocialTab = "leaderboard" | "friends" | "invite";
 
 const tabs: Array<{ key: SocialTab; label: string }> = [
@@ -27,10 +28,9 @@ const tabs: Array<{ key: SocialTab; label: string }> = [
   { key: "invite", label: "Invite" }
 ];
 
-export function SocialScreen() {
+function ClassicSocialScreen() {
   const { palette, styles } = useStyles();
   const currentUser = useFitnessStore((state) => state.currentUser);
-  const [pickingExercise, setPickingExercise] = useState(false);
   const exercises = useFitnessStore((state) => state.exercises);
   const socialData = useFitnessStore((state) => state.socialData);
   const socialLoading = useFitnessStore((state) => state.socialLoading);
@@ -106,12 +106,11 @@ export function SocialScreen() {
     setInviteCode("");
   }
 
-  const exerciseLabel = (exerciseId: number | null | undefined) => exercises.find((item) => item.id === exerciseId)?.name
-    ?? socialData.leaderboard.find((entry) => entry.exercise_id === exerciseId)?.exercise_name ?? "Exercise";
   return (
     <Screen>
 
-      <SegmentedControl accessibilityLabel="Social section" value={tab} onChange={setTab} options={tabs} />
+      <SegmentedControl accessibilityLabel="Social section" value={tab} onChange={setTab}
+        options={tabs} />
 
       {socialData.notice ? (
         <Panel>
@@ -143,20 +142,7 @@ export function SocialScreen() {
                 {socialLoading ? <ActivityIndicator color={palette.ink} /> : <RefreshCw size={18} color={palette.ink} />}
               </Pressable>
             </View>
-            {isIron && availableExerciseIds.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Exercise, ${exerciseLabel(selectedExerciseId)}. Change exercise`}
-              onPress={() => setPickingExercise(true)} style={pressableFeedback(styles.ironPicker)}>
-              <Body numberOfLines={1} style={styles.ironPickerText}>{exerciseLabel(selectedExerciseId)}</Body>
-              <ChevronDown size={18} color={palette.muted} />
-            </Pressable> : null}
-            {isIron && pickingExercise ? <BottomSheet eyebrow="Crew" title="Exercise" onClose={() => setPickingExercise(false)}>
-              {availableExerciseIds.map((exerciseId, index) => <Pressable key={exerciseId} accessibilityRole="button" accessibilityState={{ selected: selectedExerciseId === exerciseId }}
-                onPress={() => { setSelectedExerciseId(exerciseId); setPickingExercise(false); }} style={pressableFeedback([styles.ironPickRow, index > 0 && styles.ironPickDivided])}>
-                <Body numberOfLines={1} style={styles.ironPickName}>{exerciseLabel(exerciseId)}</Body>
-                {selectedExerciseId === exerciseId ? <Check size={18} color={palette.accent} /> : null}
-              </Pressable>)}
-            </BottomSheet> : null}
-            {isIron && !availableExerciseIds.length ? <Body>Log an eligible workout or invite friends to start a leaderboard.</Body> : null}
-            {isIron ? null : <View style={styles.chipRow}>
+            <View style={styles.chipRow}>
               {availableExerciseIds.map((exerciseId) => {
                 const exercise = exercises.find((item) => item.id === exerciseId);
                 const label = exercise?.name ?? socialData.leaderboard.find((entry) => entry.exercise_id === exerciseId)?.exercise_name ?? "Exercise";
@@ -167,7 +153,7 @@ export function SocialScreen() {
                 );
               })}
               {!availableExerciseIds.length ? <Body>Log an eligible workout or invite friends to start a leaderboard.</Body> : null}
-            </View>}
+            </View>
           </Panel>
 
           <Panel>
@@ -343,6 +329,8 @@ export function SocialScreen() {
   );
 }
 
+export const SocialScreen = isIron ? HybridFriendsScreen : ClassicSocialScreen;
+
 function LeaderboardRow({ entry, rank, isCurrentUser }: { entry: LeaderboardEntry; rank: number; isCurrentUser: boolean }) {
   const { palette, styles } = useStyles();
   const unit = useFitnessStore((state) => state.unitSystem);
@@ -384,7 +372,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   segmentButton: {
     flex: 1,
     minHeight: 44,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -430,26 +418,26 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   chip: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     backgroundColor: palette.surface
   },
   chipActive: {
-    backgroundColor: ironOr(palette.ink, palette.action),
-    borderColor: ironOr(palette.ink, palette.action)
+    backgroundColor: palette.action,
+    borderColor: palette.action
   },
   chipText: {
     color: palette.ink,
     fontWeight: "800"
   },
   chipTextActive: {
-    color: ironOr(palette.background, palette.onAction)
+    color: palette.onAction
   },
   iconButton: {
     width: 42,
     height: 42,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.surfaceAlt,
@@ -467,14 +455,14 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   leaderboardRowActive: {
     backgroundColor: palette.accentSoft,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderTopWidth: 0,
     padding: spacing.sm
   },
   rankBadge: {
     width: 34,
     height: 34,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.ink,
@@ -483,13 +471,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   rankText: {
     color: palette.surface,
     fontWeight: "900",
-    ...iron({ color: palette.ink, ...ironFont.heavy, fontSize: 28, lineHeight: 30, fontVariant: ["tabular-nums" as const] })
+    ...iron({ color: palette.ink, ...hybridWeight.heavy, fontSize: 28, lineHeight: 30, fontVariant: ["tabular-nums" as const] })
   },
-  ironPicker: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: ironMetrics.radius },
-  ironPickerText: { flex: 1, color: palette.ink, ...ironType.body },
-  ironPickRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  ironPickDivided: { borderTopWidth: 1, borderTopColor: palette.border },
-  ironPickName: { flex: 1, color: palette.ink, ...ironType.body },
   leaderboardName: {
     flex: 1,
     gap: 2
@@ -514,7 +497,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   primaryButton: {
     minHeight: 46,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",
@@ -528,7 +511,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   secondaryButton: {
     minHeight: 42,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -549,7 +532,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   inviteBox: {
     gap: spacing.md,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surfaceAlt,
@@ -573,7 +556,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   input: {
     minHeight: 46,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surface,

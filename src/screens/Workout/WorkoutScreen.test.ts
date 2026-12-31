@@ -47,6 +47,7 @@ vi.mock("@/components/DatePickerField", () => ({ DatePickerField: "DatePickerFie
 vi.mock("@/components/DetailsDisclosure", () => ({ DetailsDisclosure: "DetailsDisclosure" }));
 vi.mock("@/components/MachineProfilePanel", () => ({ MachineProfilePanel: "MachineProfilePanel" }));
 vi.mock("@/components/VisualSetComposer", () => ({ VisualSetComposer: "VisualSetComposer" }));
+vi.mock("@/screens/Workout/HybridQuickLog", () => ({ HybridQuickLog: "HybridQuickLog" }));
 vi.mock("@/components/Panel", () => ({ Panel: "Panel" }));
 vi.mock("@/components/Screen", () => ({ Screen: "Screen" }));
 vi.mock("@/components/Text", () => ({ Body: "Body", Label: "Label", SectionTitle: "SectionTitle", Title: "Title" }));

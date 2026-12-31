@@ -1,5 +1,6 @@
 import { getPathFromState, getStateFromPath } from "@react-navigation/core";
 import type { LinkingOptions } from "@react-navigation/native";
+import { isCalendarDate } from "@/domain/calendar";
 import type { ActiveWorkout, MuscleGroup } from "@/types";
 
 export type RootStackParamList = {
@@ -11,16 +12,25 @@ export type RootStackParamList = {
   Exercises: undefined;
   Bodyweight: undefined;
   BodyCheckIn: { checkInId?: number } | undefined;
-  Progress: { tab?: "overview" | "strength" | "body" | "bulk"; exerciseId?: number; range?: string; comparisonKey?: string; scopeKind?: "overall" | "muscle" | "exercise"; muscleGroup?: MuscleGroup } | undefined;
+  /** One day of food, water and supplements. add opens Add food in memory; only the date reaches a URL. */
+  Nutrition: { date?: string; add?: "food" } | undefined;
+  Progress: { tab?: "overview" | "strength" | "body" | "bulk" | "nutrition"; exerciseId?: number; range?: string; comparisonKey?: string; scopeKind?: "overall" | "muscle" | "exercise"; muscleGroup?: MuscleGroup } | undefined;
+  /** Phones: a Progress section pushed as its own page (a lift, body, nutrition, the period comparison). */
+  ProgressDetail: { tab?: "strength" | "body" | "bulk" | "nutrition"; exerciseId?: number; range?: string; comparisonKey?: string; scopeKind?: "overall" | "muscle" | "exercise"; muscleGroup?: MuscleGroup } | undefined;
+  /** Phones: every new best, by date, by lift and as rep maxes. */
+  Records: undefined;
   Social: undefined;
   Logs: undefined;
   Settings: undefined;
+  /** Phones: one group of Profile settings on its own page. */
+  SettingsDetail: { section?: string } | undefined;
   GuidedWorkoutSettings: undefined;
   ActiveWorkout: undefined;
   /** Flow mode: the active workout as a full-screen flow without app navigation. */
   FlowWorkout: undefined;
   // Old in-memory callers may resolve a saved identity, never render this copy.
-  WorkoutSummary: { workoutId?: string; workout?: ActiveWorkout; finishedAt?: string } | undefined;
+  // complete: opened by Finish on a phone, so it shows as the completion sheet with Done.
+  WorkoutSummary: { workoutId?: string; workout?: ActiveWorkout; finishedAt?: string; complete?: boolean } | undefined;
 };
 
 export type AppRouteName = keyof RootStackParamList;
@@ -29,13 +39,16 @@ export type NavigationSection = PrimaryRouteName | "More";
 
 export const routeTitles: Record<AppRouteName, string> = {
   Home: "Home", Record: "Record", Log: "Quick workout", Exercises: "Exercises", Bodyweight: "Bodyweight",
-  BodyCheckIn: "Body check-in", Progress: "Progress", Social: "Social", Logs: "History", Settings: "Settings",
+  BodyCheckIn: "Body check-in", Nutrition: "Nutrition", Progress: "Progress", ProgressDetail: "Progress", Records: "Records", Social: "Social", Logs: "History", Settings: "Settings", SettingsDetail: "Settings",
   GuidedWorkoutSettings: "Guided preferences", ActiveWorkout: "Guided workout", FlowWorkout: "Flow", WorkoutSummary: "Workout details"
 };
 
-/** Where the active workout opens: the full-screen flow in flow mode, otherwise the guided page. */
-export function workoutRoute(flowMode: boolean): "FlowWorkout" | "ActiveWorkout" {
-  return flowMode ? "FlowWorkout" : "ActiveWorkout";
+/**
+ * Where the active workout opens: the full-screen flow in flow mode, otherwise the guided page.
+ * Phones always open the one Hybrid logger, which lives on the full-screen FlowWorkout route.
+ */
+export function workoutRoute(flowMode: boolean, phone = false): "FlowWorkout" | "ActiveWorkout" {
+  return phone || flowMode ? "FlowWorkout" : "ActiveWorkout";
 }
 
 /** The two pages of the active workout. Only one is kept in the stack at a time. */
@@ -98,11 +111,15 @@ export function withoutReorder<State extends { routes: { key: string }[]; index:
 
 export function navigationSection(route: AppRouteName): NavigationSection {
   if (route === "Home") return "Home";
-  if (["Record", "Log", "ActiveWorkout", "FlowWorkout", "BodyCheckIn"].includes(route)) return "Record";
-  if (["Progress", "Bodyweight"].includes(route)) return "Progress";
+  if (["Record", "Log", "ActiveWorkout", "FlowWorkout", "BodyCheckIn", "Nutrition"].includes(route)) return "Record";
+  if (["Progress", "ProgressDetail", "Records", "Bodyweight"].includes(route)) return "Progress";
   if (["Logs", "WorkoutSummary"].includes(route)) return "Logs";
   return "More";
 }
+
+/** Profile's sub pages on Hybrid phones, one SettingsDetail screen each. */
+export const settingsSections = ["training", "units", "nutrition", "scoring", "data", "appearance"] as const;
+export type SettingsSection = typeof settingsSections[number];
 
 const positiveId = (value: string) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : -1;
 
@@ -115,13 +132,17 @@ export const navigationConfig: NonNullable<LinkingOptions<RootStackParamList>["c
     ActiveWorkout: "record/guided",
     FlowWorkout: "record/flow",
     BodyCheckIn: { path: "record/body", parse: { checkInId: positiveId } },
+    Nutrition: "record/nutrition",
     Progress: { path: "progress", parse: { exerciseId: positiveId } },
+    ProgressDetail: { path: "progress/detail", parse: { exerciseId: positiveId } },
+    Records: "progress/records",
     Logs: "history",
     Exercises: "exercises",
     Bodyweight: "bodyweight",
     Social: "social",
     Settings: "settings",
     GuidedWorkoutSettings: "settings/guided",
+    SettingsDetail: "settings/detail",
     WorkoutSummary: "workouts/:workoutId?"
   }
 };
@@ -132,7 +153,8 @@ const aliases: Record<string, string> = {
   activeworkout: "record/guided", "active-workout": "record/guided", "guided-workout": "record/guided",
   bodycheckin: "record/body", "body-check-in": "record/body", logs: "history", history: "history",
   exercises: "exercises", bodyweight: "bodyweight", "body-weight": "bodyweight", social: "social", settings: "settings",
-  guidedworkoutsettings: "settings/guided", "guided-workout-settings": "settings/guided", progress: "progress"
+  guidedworkoutsettings: "settings/guided", "guided-workout-settings": "settings/guided", progress: "progress",
+  nutrition: "record/nutrition"
 };
 const reportAliases: Record<string, "strength" | "body" | "bulk"> = {
   analytics: "strength", strength: "strength", bodymeasurements: "body", "body-measurements": "body",
@@ -143,8 +165,10 @@ function safeParams(name: string, params?: Record<string, unknown>) {
   if (!params) return undefined;
   const result: Record<string, string | number> = {};
   if (name === "BodyCheckIn" && params.checkInId !== undefined) result.checkInId = positiveId(String(params.checkInId));
-  if (name === "Progress") {
-    if (["overview", "strength", "body", "bulk"].includes(String(params.tab))) result.tab = String(params.tab);
+  if (name === "Nutrition" && isCalendarDate(params.date)) result.date = params.date;
+  if (name === "SettingsDetail" && (settingsSections as readonly string[]).includes(String(params.section))) result.section = String(params.section);
+  if (name === "Progress" || name === "ProgressDetail") {
+    if (["overview", "strength", "body", "bulk", "nutrition"].includes(String(params.tab))) result.tab = String(params.tab);
     if (params.exerciseId !== undefined) result.exerciseId = positiveId(String(params.exerciseId));
     if (typeof params.range === "string") result.range = params.range;
     if (typeof params.comparisonKey === "string") result.comparisonKey = params.comparisonKey;
@@ -178,10 +202,10 @@ export function normalizeNavigationPath(path: string): string | undefined {
   }
   if (canonical === undefined) {
     // Recognize canonical nested paths without requiring aliases for each.
-    if (["record/quick", "record/guided", "record/flow", "record/body", "settings/guided"].includes(key)) canonical = key;
+    if (["record/quick", "record/guided", "record/flow", "record/body", "record/nutrition", "settings/guided", "settings/detail", "progress/detail", "progress/records"].includes(key)) canonical = key;
     else return undefined;
   }
-  name ??= canonical === "progress" ? "Progress" : canonical === "record/body" ? "BodyCheckIn" : undefined;
+  name ??= canonical === "progress" ? "Progress" : canonical === "progress/detail" ? "ProgressDetail" : canonical === "record/body" ? "BodyCheckIn" : canonical === "record/nutrition" ? "Nutrition" : canonical === "settings/detail" ? "SettingsDetail" : undefined;
   const input = Object.fromEntries(url.searchParams.entries());
   if (reportTab) input.tab = reportTab;
   if (summaryId) input.workoutId = summaryId;

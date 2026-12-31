@@ -9,7 +9,7 @@ import { cloneTrainingSplitDays, sameTrainingSplitDays, setSplitDayMuscles, spli
 import { workoutTemplates } from "@/constants/workoutTemplates";
 import type { TrainingSplitDay } from "@/types";
 import { dayName, sameMuscles } from "@/utils/schedule";
-import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
+import { hybridMetrics, hybridType, iron, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
@@ -19,8 +19,10 @@ import { keyboardDismissProps } from "@/utils/keyboard";
  * Edits a draft of the weekly split. Nothing is written until Save, which also
  * updates every friend with an accepted split sync (the server picks recipients).
  */
-export function SplitEditorSheet({ days, todayKey, syncedFriendNames, onSave, onClose }: {
+export function SplitEditorSheet({ days, suggested = false, todayKey, syncedFriendNames, onSave, onClose }: {
   days: TrainingSplitDay[];
+  /** The built-in week, not saved by the person yet: it can be kept as it is. */
+  suggested?: boolean;
   todayKey?: string;
   syncedFriendNames: string[];
   onSave: (days: TrainingSplitDay[]) => Promise<void>;
@@ -31,7 +33,7 @@ export function SplitEditorSheet({ days, todayKey, syncedFriendNames, onSave, on
   const [openDayKey, setOpenDayKey] = useState<string | null>(todayKey ?? null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const hasChanges = !sameTrainingSplitDays(draft, days);
+  const hasChanges = suggested || !sameTrainingSplitDays(draft, days);
 
   async function save() {
     setIsSaving(true);
@@ -46,8 +48,9 @@ export function SplitEditorSheet({ days, todayKey, syncedFriendNames, onSave, on
   }
 
   return (
-    <BottomSheet eyebrow="Weekly split" title="Edit your split" closeLabel="Close split editor" disabled={isSaving} onClose={onClose}>
+    <BottomSheet eyebrow={isIron ? undefined : "Weekly split"} title={isIron ? "Your week" : "Edit your split"} closeLabel="Close split editor" disabled={isSaving} onClose={onClose}>
       <ScrollView contentContainerStyle={styles.dayList} style={styles.scroll} {...keyboardDismissProps}>
+        {suggested ? <Body style={styles.suggested}>A common week to start from. Change any day, then save it as yours.</Body> : null}
         {draft.map((day) => {
           const isOpen = openDayKey === day.key;
           const saved = days.find((item) => item.key === day.key);
@@ -116,12 +119,12 @@ export function SplitEditorSheet({ days, todayKey, syncedFriendNames, onSave, on
         <Body>
           {syncedFriendNames.length
             ? `Saving also updates the split for ${joinNames(syncedFriendNames)}.`
-            : "Only your split changes. To share it, request a split sync with a friend in Social."}
+            : isIron ? "Only your own week changes. You can share it with a friend from Friends." : "Only your split changes. To share it, request a split sync with a friend in Social."}
         </Body>
         {saveError ? <Body accessibilityRole="alert" style={styles.errorText}>{saveError}</Body> : null}
         <View style={styles.actions}>
           <Button label="Cancel" disabled={isSaving} onPress={onClose} style={styles.action} />
-          <Button label={isSaving ? "Saving" : "Save split"} variant="primary" icon={Check} loading={isSaving} disabled={!hasChanges} onPress={() => void save()} style={styles.action} />
+          <Button label={isSaving ? "Saving" : isIron ? "Save" : "Save split"} variant="primary" icon={Check} loading={isSaving} disabled={!hasChanges} onPress={() => void save()} style={styles.action} />
         </View>
       </View>
     </BottomSheet>
@@ -145,7 +148,7 @@ function Chip({ label, role, selected, disabled, onPress }: {
       onPress={onPress}
       style={pressableFeedback([styles.chip, selected && styles.chipSelected])}
     >
-      {selected ? <Check size={14} color={ironOr(palette.background, palette.onAction)} /> : null}
+      {selected ? <Check size={14} color={isIron ? palette.background : palette.onAction} /> : null}
       <Body style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Body>
     </Pressable>
   );
@@ -158,21 +161,22 @@ function joinNames(names: string[]) {
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   scroll: { flexShrink: 1 },
-  dayList: { gap: spacing.sm, paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm },
-  day: { borderRadius: isIron ? ironMetrics.radius : 14, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: "transparent" },
-  dayOpen: { borderColor: palette.border },
+  suggested: { color: palette.muted, fontSize: 15, lineHeight: 20 },
+  dayList: { gap: spacing.sm, paddingHorizontal: isIron ? 0 : spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm },
+  day: { borderRadius: isIron ? hybridMetrics.radius : 14, backgroundColor: isIron ? palette.surface : palette.surfaceAlt, borderWidth: 1, borderColor: "transparent" },
+  dayOpen: { borderColor: isIron ? "transparent" : palette.border },
   dayHeader: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md },
   dayCopy: { flex: 1, minWidth: 0, gap: 2 },
-  dayName: { color: palette.ink, fontWeight: "900" },
+  dayName: { color: palette.ink, fontWeight: "900", ...iron({ ...hybridType.headline }) },
   editedTag: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: 999, backgroundColor: palette.accentSoft },
   editedText: { color: palette.ink, fontSize: 12, fontWeight: "800" },
   dayBody: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  chip: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
-  chipSelected: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
-  chipText: { color: palette.ink, fontWeight: "700", fontSize: 13 },
-  chipTextSelected: { color: ironOr(palette.background, palette.onAction) },
-  footer: { gap: spacing.sm, paddingHorizontal: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
+  chip: { minHeight: isIron ? 44 : 36, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: isIron ? palette.surfaceAlt : palette.surface, ...iron({ borderWidth: 0, paddingHorizontal: 14 }) },
+  chipSelected: { backgroundColor: palette.action, borderColor: palette.action, ...iron({ backgroundColor: palette.ink }) },
+  chipText: { color: palette.ink, fontWeight: "700", fontSize: 13, ...iron({ ...hybridType.callout }) },
+  chipTextSelected: { color: palette.onAction, ...iron({ color: palette.background, fontWeight: "600" as const }) },
+  footer: { gap: spacing.sm, paddingHorizontal: isIron ? 0 : spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: palette.border },
   errorText: { color: palette.danger, fontWeight: "800" },
   actions: { flexDirection: "row", gap: spacing.sm },
   action: { flex: 1, alignSelf: "stretch" }

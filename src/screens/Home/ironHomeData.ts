@@ -1,9 +1,10 @@
 import { addCalendarDays, calendarWeekday, daysBetween, isCalendarDate } from "@/domain/calendar";
 import type { ExerciseScorePoint, TrainingSplitDay } from "@/types";
+import { sessionVerdict, type SessionVerdictKind } from "@/services/strength/sessionVerdict";
 
 const weekOrder = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-export type WeekSegment = { key: string; label: string; date: string; state: "trained" | "today" | "planned" | "rest" };
+export type WeekSegment = { key: string; label: string; date: string; state: "trained" | "today" | "planned" | "rest"; /** The split has training on this day, whatever else is true of it. */ planned: boolean };
 
 /**
  * TRAIN's week bar: this week Monday to Sunday, read from the dates workouts were logged.
@@ -17,7 +18,7 @@ export function weekSegments(days: readonly TrainingSplitDay[], trainedDates: Re
     const date = addCalendarDays(monday, index);
     const day = days.find((item) => item.key === key);
     const state = trainedDates.has(date) ? "trained" : date === today ? "today" : day?.muscles.length ? "planned" : "rest";
-    return { key, label: day?.label ?? key, date, state };
+    return { key, label: day?.label ?? key, date, state, planned: Boolean(day?.muscles.length) };
   });
 }
 
@@ -65,4 +66,35 @@ export function sparkPath(values: readonly number[], width: number, height: numb
     const y = span ? height - ((value - min) / span) * height : height / 2;
     return `${index ? "L" : "M"} ${x.toFixed(1)} ${y.toFixed(1)}`;
   }).join(" ");
+}
+
+export type Highlight = { exerciseId: number; name: string; kind: Extract<SessionVerdictKind, "new_best" | "improved">; e1RM: number; date: string };
+
+/**
+ * Today's "Since last week": up to two lifts whose sessions in the last 7 days were a new best or
+ * improved on their recent average, new bests first. One row per lift, its latest such session.
+ */
+export function sinceLastWeek(points: readonly ExerciseScorePoint[], today: string, limit = 2): Highlight[] {
+  if (!isCalendarDate(today)) return [];
+  const byLift = new Map<number, Highlight>();
+  const ordered = [...points].sort((a, b) => a.date.localeCompare(b.date) || a.sessionId - b.sessionId);
+  for (const point of ordered) {
+    if (!isCalendarDate(point.date) || point.date > today || daysBetween(point.date, today) > 7) continue;
+    const prior = ordered.filter((other) => other.exerciseId === point.exerciseId && other.comparisonKey === point.comparisonKey && other.metricVersion === point.metricVersion
+      && (other.date < point.date || (other.date === point.date && other.sessionId < point.sessionId)));
+    const verdict = sessionVerdict(point, prior);
+    if (verdict.kind !== "new_best" && verdict.kind !== "improved") continue;
+    const existing = byLift.get(point.exerciseId);
+    // A new best outranks an improvement for the same lift; otherwise the later session wins.
+    if (existing && existing.kind === "new_best" && verdict.kind !== "new_best") continue;
+    byLift.set(point.exerciseId, { exerciseId: point.exerciseId, name: point.exerciseName, kind: verdict.kind, e1RM: point.estimated1RM, date: point.date });
+  }
+  return [...byLift.values()]
+    .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "new_best" ? -1 : 1) || b.date.localeCompare(a.date))
+    .slice(0, limit);
+}
+
+/** "about 55 min": planned working sets at roughly three and a half minutes each, to the nearest 5. */
+export function estimatedMinutes(workingSets: number) {
+  return Math.max(10, Math.round((workingSets * 3.5) / 5) * 5);
 }

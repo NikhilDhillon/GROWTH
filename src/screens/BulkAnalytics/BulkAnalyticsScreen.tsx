@@ -14,7 +14,7 @@ import { exerciseGrowthReport, pointContextKey } from "@/services/analytics/grow
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { BulkAnalyticsRange, BulkAnalyticsScope, MuscleGroup } from "@/types";
 import { formatShortDate, todayIso } from "@/utils/date";
-import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
+import { hybridMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { muscles, spacing } from "@/utils/theme";
 import { bodyWeightFromStorageUnit } from "@/utils/units";
@@ -201,21 +201,21 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minHeight: 44,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     backgroundColor: palette.surface
   },
   chipActive: {
-    backgroundColor: ironOr(palette.ink, palette.action),
-    borderColor: ironOr(palette.ink, palette.action)
+    backgroundColor: palette.action,
+    borderColor: palette.action
   },
   chipText: {
     color: palette.ink,
     fontWeight: "800"
   },
   chipTextActive: {
-    color: ironOr(palette.background, palette.onAction)
+    color: palette.onAction
   },
   segmentRow: {
     flexDirection: "row",
@@ -224,7 +224,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   segmentButton: {
     flex: 1,
     minHeight: 44,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -232,8 +232,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     paddingHorizontal: spacing.sm
   },
   segmentButtonActive: {
-    backgroundColor: ironOr(palette.ink, palette.action),
-    borderColor: ironOr(palette.ink, palette.action)
+    backgroundColor: palette.action,
+    borderColor: palette.action
   },
   segmentText: {
     color: palette.ink,
@@ -241,7 +241,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     textAlign: "center"
   },
   segmentTextActive: {
-    color: ironOr(palette.background, palette.onAction)
+    color: palette.onAction
   },
   cardGrid: {
     flexDirection: "row",

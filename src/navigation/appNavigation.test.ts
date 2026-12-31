@@ -84,6 +84,9 @@ describe("flow mode route", () => {
   it("opens the active workout full screen in flow mode, and the guided page otherwise", () => {
     expect(workoutRoute(true)).toBe("FlowWorkout");
     expect(workoutRoute(false)).toBe("ActiveWorkout");
+    // Phones have one logger, on the full-screen route, whatever the flow setting.
+    expect(workoutRoute(false, true)).toBe("FlowWorkout");
+    expect(workoutRoute(true, true)).toBe("FlowWorkout");
     expect(focused("/record/flow")?.name).toBe("FlowWorkout");
     expect(navigationSection("FlowWorkout")).toBe("Record");
   });
@@ -200,5 +203,26 @@ describe("routesWithoutReorder", () => {
   it("turns a move to the top into going back to it", () => {
     expect(routesWithoutReorder(r("a", "b", "c"), r("a", "c", "b"))).toEqual(r("a", "b"));
     expect(routesWithoutReorder(r("a", "b", "c"), r("b", "c", "a"))).toEqual(r("a"));
+  });
+});
+
+describe("nutrition navigation", () => {
+  it("opens the daily log under Record, with Home behind it", () => {
+    expect(parseNavigationPath("/record/nutrition")?.routes.map((route) => route.name)).toEqual(["Home", "Nutrition"]);
+    expect(focused("/nutrition")?.name).toBe("Nutrition");
+    expect(navigationSection("Nutrition")).toBe("Record");
+  });
+
+  it("keeps only a valid date in the link; the Add food intent and anything private never reach a URL", () => {
+    expect(focused("/record/nutrition?date=2026-12-18&add=food&name=Lunch&kcal=640")?.params).toEqual({ date: "2026-12-18" });
+    expect(focused("/record/nutrition?date=2026-02-30")?.params).toBeUndefined();
+    const path = serializeNavigationState({ routes: [{ name: "Nutrition", params: { date: "2026-12-18", add: "food", note: "private" } }], index: 0 } as never);
+    expect(path).toBe("/record/nutrition?date=2026-12-18");
+  });
+
+  it("supports the Lifts nutrition tab and keeps legacy report links", () => {
+    expect(focused("/progress?tab=nutrition")).toMatchObject({ name: "Progress", params: { tab: "nutrition" } });
+    expect(normalizeNavigationPath("/progress?tab=nutrition&goal=2600")).toBe("/progress?tab=nutrition");
+    expect(focused("/Analytics")).toMatchObject({ name: "Progress", params: { tab: "strength" } });
   });
 });

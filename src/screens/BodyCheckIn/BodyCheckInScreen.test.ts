@@ -26,9 +26,11 @@ vi.mock("react-native", () => ({ useColorScheme: () => "light",
   ActivityIndicator: "ActivityIndicator", Modal: "Modal", Pressable: "Pressable", TextInput: "TextInput", View: "View",
   Platform: { OS: "web", select: (values: { web: unknown }) => values.web }, StyleSheet: { create: (styles: unknown) => styles }
 }));
-vi.mock("lucide-react-native", () => ({ ChevronDown: "ChevronDown", ChevronUp: "ChevronUp", Pencil: "Pencil", Trash2: "Trash2" }));
+vi.mock("lucide-react-native", () => ({ ChevronDown: "ChevronDown", ChevronUp: "ChevronUp", Minus: "Minus", Pencil: "Pencil", Plus: "Plus", Trash2: "Trash2" }));
 vi.mock("@/components/DatePickerField", () => ({ DatePickerField: "DatePickerField" }));
 vi.mock("@/components/DetailsDisclosure", () => ({ DetailsDisclosure: "DetailsDisclosure" }));
+// The phone layout has its own file and tests; these cover the website and Classic.
+vi.mock("./HybridCheckIn", () => ({ HybridCheckIn: "HybridCheckIn" }));
 vi.mock("@/components/Panel", () => ({ Panel: "Panel" }));
 vi.mock("@/components/Screen", () => ({ Screen: "Screen" }));
 vi.mock("@/components/Text", () => ({ Body: "Body", Label: "Label", SectionTitle: "SectionTitle", Title: "Title" }));

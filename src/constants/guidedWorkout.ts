@@ -30,6 +30,15 @@ export const guidedCategoryLabels: Record<GuidedExerciseCategory, string> = {
 /** Flow mode's rest between sets: 1:30 to 5:00, in five-second steps. */
 export const restLimits = { min: 90, max: 300, default: 90 } as const;
 
+/**
+ * One running rest after −15 or +15 on a phone: the new total length, or null when nothing would be
+ * left and the rest is over. Only the setting is held to restLimits.min; this rest can be shorter.
+ */
+export function adjustedRestLength(elapsed: number, remaining: number): number | null {
+  if (remaining <= 0) return null;
+  return Math.min(restLimits.max, Math.round(Math.max(0, elapsed) + remaining));
+}
+
 export function clampRestSeconds(seconds: number) {
   return Math.min(restLimits.max, Math.max(restLimits.min, Math.round(seconds / 5) * 5));
 }

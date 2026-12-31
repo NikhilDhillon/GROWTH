@@ -3,7 +3,7 @@ import Foundation
 
 // The workout Live Activity's buttons. This file is compiled into both the app and the widget extension:
 // the widget shows the buttons, and because these are LiveActivityIntents iOS runs perform() inside the
-// app, where the RestTimer module passes the tap to JS. That logs the set exactly like LOG SET in flow.
+// app, where the RestTimer module passes the tap to JS. That logs the set exactly like the logger's Log button.
 
 @available(iOS 17.0, *)
 struct LogWorkoutSetIntent: LiveActivityIntent {
@@ -33,13 +33,25 @@ struct SkipWorkoutRestIntent: LiveActivityIntent {
   }
 }
 
-/// Hands a button tap to the RestTimer module and waits until JS has handled it (or 5 seconds pass),
-/// so the app stays awake long enough to save the set and update the Live Activity.
+/// Hands a button tap to the RestTimer module and waits until JS has handled it, so the app stays awake
+/// long enough to save the set and update the Live Activity. iOS may have closed the app during a long
+/// rest: the tap then starts it, and nobody listens for the first seconds. So the same tap is offered
+/// again until JS answers (JS handles each id once), for as long as iOS lets the intent run.
 enum WorkoutActivityRelay {
   static let actionName = Notification.Name("app.growthstrength.workoutActivity.action")
   static let handledName = Notification.Name("app.growthstrength.workoutActivity.handled")
 
+  /// Buttons still waiting for JS. Used on the main actor only.
+  @MainActor private static var waiting: Set<String> = []
+
   static func send(_ action: String) async {
+    // The app can take a few seconds to start: tapping again meanwhile is the same tap, not another set.
+    guard await MainActor.run(body: { waiting.insert(action).inserted }) else { return }
+    await deliver(action)
+    _ = await MainActor.run { waiting.remove(action) }
+  }
+
+  private static func deliver(_ action: String) async {
     let id = UUID().uuidString
     let once = ResumeOnce()
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -48,10 +60,16 @@ enum WorkoutActivityRelay {
         once.observer = NotificationCenter.default.addObserver(forName: handledName, object: nil, queue: .main) { note in
           if (note.userInfo?["id"] as? String) == id { once.resume() }
         }
-        NotificationCenter.default.post(name: actionName, object: nil, userInfo: ["action": action, "id": id])
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { once.resume() }
+        offer(action, id: id, until: Date().addingTimeInterval(25), once: once)
       }
     }
+  }
+
+  private static func offer(_ action: String, id: String, until deadline: Date, once: ResumeOnce) {
+    guard once.continuation != nil else { return }
+    guard Date() < deadline else { once.resume(); return }
+    NotificationCenter.default.post(name: actionName, object: nil, userInfo: ["action": action, "id": id])
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { offer(action, id: id, until: deadline, once: once) }
   }
 }
 

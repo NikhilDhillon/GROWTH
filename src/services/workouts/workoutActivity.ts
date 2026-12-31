@@ -5,7 +5,7 @@ export type WorkoutActivityState = {
   startedAt: number;
   /** "Barbell Bench Press" */
   exercise: string;
-  /** "SET 2 OF 3" */
+  /** "Set 2 of 3" */
   setLabel: string;
   /** The set the Lock Screen's Log button records, e.g. "210 lb × 6"; null when there is nothing to log. */
   target: string | null;

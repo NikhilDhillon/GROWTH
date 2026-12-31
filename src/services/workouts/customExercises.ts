@@ -3,7 +3,7 @@
  * creator, is visible to split-sync friends in the cloud, and carries its own load type.
  * Names can never repeat a catalog name, so leaderboards stay catalog-only.
  */
-import { exerciseLoadTypes } from "@/constants/exercises";
+import { catalogExercises, exerciseLoadTypes } from "@/constants/exercises";
 import type { CustomExerciseInput, Exercise } from "@/types";
 import { muscles } from "@/utils/theme";
 
@@ -29,4 +29,9 @@ export function assertCustomExercise(input: CustomExerciseInput): CustomExercise
 
 export function isCustomExercise(exercise: Pick<Exercise, "name" | "creator_id">) {
   return exercise.creator_id !== null && exercise.creator_id !== undefined;
+}
+
+/** Scores and comparisons cover the built-in exercises only; an added one keeps its sets and history. */
+export function hasStrengthScore(exercise: { name: string } | null | undefined) {
+  return Boolean(exercise) && catalogExercises.some((item) => item.name === exercise!.name);
 }

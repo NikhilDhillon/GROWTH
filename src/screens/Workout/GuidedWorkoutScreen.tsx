@@ -1,9 +1,13 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import { Check, ChevronDown, ChevronRight, Plus, Search, Timer, X } from "lucide-react-native";
 
+import { SheetModal } from "@/components/SheetModal";
 import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { ChoiceList, ControlRow, GroupedList, ListRow } from "@/components/GroupedList";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { matchingExercises, SearchableExercisePicker } from "@/components/SearchableExercisePicker";
 import { NewExerciseForm } from "@/components/NewExerciseForm";
 import { MachineProfilePanel } from "@/components/MachineProfilePanel";
@@ -14,13 +18,16 @@ import { Body, Label, SectionTitle, Title } from "@/components/Text";
 import { SetComposerTarget, VisualSetComposer } from "@/components/VisualSetComposer";
 import { FlowSetLogger } from "@/components/FlowSetLogger";
 import { FocusShell } from "@/components/FocusShell";
+import { WorkoutLogger, type LoggerConsole } from "@/components/WorkoutLogger";
+import type { SetTableRow } from "@/components/SetTable";
+import { loadReps, restReason, sessionRecordIndex } from "@/services/strength/answers";
 import { useOpenRoute } from "@/navigation/useOpenRoute";
 import { focusChrome, ironFocusChrome } from "@/services/workouts/flowLayout";
 import { HoldButton } from "@/components/HoldButton";
 import { PlanChip, PlanChips } from "@/components/PlanChips";
 import { emptyActiveExercise, splitMuscleToExerciseMuscle } from "@/constants/activeWorkout";
 import { ExerciseLoadType, getExerciseLoadType, isBodyweightLoadType, isMachineLoadType, supportsBarbellCalculator } from "@/constants/exercises";
-import { guidedCategoryLabels, restLimits } from "@/constants/guidedWorkout";
+import { adjustedRestLength, guidedCategoryLabels, isLoadStep, restLimits } from "@/constants/guidedWorkout";
 import { machineProfilesForExercise, preferredMachineProfile, profileAppliesToExercise } from "@/constants/machineProfiles";
 import { WorkoutValidationError } from "@/database/workoutWrite";
 import { isCalendarDate } from "@/domain/calendar";
@@ -34,7 +41,11 @@ import { calculateEstimated1RM, calculateSessionPerformance, findStrengthReferen
 import { existingExerciseNamed } from "@/services/workouts/customExercises";
 import { finalizeSetCapture, flowCapturedSet, isLoggedSet, plannedSuggestion, stampSetCapture } from "@/services/workouts/setCapture";
 import { expectedReps, flowHistoryForRow, nextFlowRow, plannedFlowLoad } from "@/services/workouts/setPrediction";
-import { flowLoadGhost } from "@/services/workouts/loadGhost";
+import { flowLoadGhost, standingPlates } from "@/services/workouts/loadGhost";
+import { EntrySheet } from "@/screens/Logs/EntrySheet";
+import { useAfterDismiss } from "@/utils/afterDismiss";
+import { parseTyped } from "@/utils/typedNumber";
+import { lastTimeLine, pendingReps, savedWorkingSets, stackPlateNote, starterExercises } from "@/services/workouts/loggerRows";
 import { flowLoadStep, loadStepChoices, loadStepKey } from "@/services/workouts/loadStep";
 import { exerciseHistory, latestSession, shortAgo, timeAgo } from "@/services/workouts/lastPerformance";
 import { clearRestAlert, primeRestAlerts, showRestAlert } from "@/services/workouts/restAlerts";
@@ -45,7 +56,7 @@ import { appendWorkoutSlot, moveWorkoutSlot, pairWorkoutSlots, removeWorkoutSlot
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { ActiveWorkout, ActiveWorkoutExerciseDraft, CompletedGuidedWorkout, Exercise, LoggedSetDraft, MachineProfile, UnitSystem, WorkoutRest, WorkoutSession, WorkoutSet, WorkoutSlot } from "@/types";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironFont, ironMetrics, ironOr, ironType, isIron } from "@/utils/ironTheme";
+import { iron, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { formatBodyWeight, formatWeight, formatWeightInput, weightFromStorageUnit, weightToStorageUnit } from "@/utils/units";
@@ -54,6 +65,7 @@ import { createRequestId } from "@/utils/requestId";
 import { keyboardDismissProps, keyboardScrollProps } from "@/utils/keyboard";
 import { confirmDeletion } from "@/utils/deletion";
 import { formatWeekdayShort } from "@/utils/date";
+import { workoutTitle } from "@/utils/workoutTitle";
 
 const planBuilderSuggestions = 12;
 
@@ -73,6 +85,26 @@ export function GuidedWorkoutScreen({ focus = false }: { focus?: boolean } = {})
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const navigation = useNavigation<{ navigate: (route: string, params?: object) => void }>();
   const openRoute = useOpenRoute();
+  // Phones have one logger, on the full-screen route: the guided page (and its old links) redirect there.
+  const redirect = isIron && !focus;
+  useEffect(() => {
+    if (redirect) openRoute("FlowWorkout");
+  }, [redirect]);
+  if (redirect) return <Screen><View /></Screen>;
+
+  if (!activeWorkout && focus && isIron) {
+    return (
+      <Screen>
+        <View style={[styles.focusCenter, { paddingTop: spacing.xl * 3 }]}>
+          <SectionTitle>No workout in progress</SectionTitle>
+          <Body style={styles.focusMeta}>You can start one from Today.</Body>
+          <Pressable accessibilityRole="button" onPress={() => openRoute("Home")} style={pressableFeedback(styles.primaryButton)}>
+            <Body style={styles.primaryText}>Go to Today</Body>
+          </Pressable>
+        </View>
+      </Screen>
+    );
+  }
 
   if (!activeWorkout && focus) {
     return (
@@ -184,9 +216,21 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   const [exerciseSheet, setExerciseSheet] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<{ exercise: string; row: number } | null>(null);
+  /** Phones: what the exercise sheet is for. One job at a time: swap this lift, add lifts, or arrange today's plan. */
+  const [sheetMode, setSheetMode] = useState<"swap" | "add" | "plan">("swap");
+  const [addPicks, setAddPicks] = useState<number[]>([]);
+  const [finishAsk, setFinishAsk] = useState(false);
+  const [doneSlot, setDoneSlot] = useState<string | null>(null);
+  /** Phones: a finished exercise being corrected without leaving the workout. */
+  const [fixingEntry, setFixingEntry] = useState<number | null>(null);
+  const afterDone = useAfterDismiss();
   const [swapMode, setSwapMode] = useState<"skip" | "later">("skip");
   const [machineSheet, setMachineSheet] = useState(false);
   const [historySheet, setHistorySheet] = useState(false);
+  const [setOptions, setSetOptions] = useState(false);
+  /** The weight step sheet while open: what is typed under "Another step". */
+  const [stepDraft, setStepDraft] = useState<string | null>(null);
+  const afterOptions = useRef<(() => void) | null>(null);
   const autoSaved = useRef<string | null>(null);
   /** What to open once the current exercise's sets are saved, e.g. after a swap. */
   const pendingOpen = useRef<{ exerciseId: number } | { slotId: string } | null>(null);
@@ -298,6 +342,8 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   const nextSlot = progress.find((item) => item.status === "pending")?.slot ?? null;
   const nextSlotName = nextSlot ? exercises.find((exercise) => exercise.id === nextSlot.exerciseId)?.name ?? null : null;
   const suggested = suggestedExercises(exercises, activeWorkout.plannedMuscles, activeWorkout.completedExercises.map((entry) => entry.exerciseId), sessions, sets);
+  // Someone with no history yet starts from the lifts most programs share, not an alphabetical list.
+  const newcomer = isIron && !sessions.length && !workout.templateId ? starterExercises(exercises) : [];
   const needsPlan = !workout.slots?.length && !workout.completedExercises.length && !current.exerciseId;
   const planSearching = Boolean(planQuery.trim());
   const planMatches = planSearching ? matchingExercises(exercises, planQuery) : [];
@@ -406,10 +452,10 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     : null;
   const activityResting = restEndsAt !== null && restActive;
   const activity: WorkoutActivityState | null = focus ? {
-    workoutName: workout.workoutLabel ?? "Workout",
+    workoutName: isIron ? workoutTitle(workout.workoutLabel, workout.plannedMuscles) : workout.workoutLabel ?? "Workout",
     startedAt: Date.parse(workout.startedAt),
     exercise: selectedExercise?.name ?? (workout.completedExercises.length > 0 ? "Planned lifts done" : "Choose a lift"),
-    setLabel: !selectedExercise ? `${workout.completedExercises.length} ${workout.completedExercises.length === 1 ? "LIFT" : "LIFTS"} DONE` : flowRow !== null ? `SET ${flowRow + 1} OF ${current.sets.length}` : `${loggedSetCount} ${loggedSetCount === 1 ? "SET" : "SETS"} DONE`,
+    setLabel: !selectedExercise ? `${workout.completedExercises.length} ${workout.completedExercises.length === 1 ? "lift" : "lifts"} done` : flowRow !== null ? `Set ${flowRow + 1} of ${current.sets.length}` : `${loggedSetCount} ${loggedSetCount === 1 ? "set" : "sets"} done`,
     target: activityTarget,
     next: nextSlotName ? `Next: ${nextSlotName}` : null,
     restStartedAt: activityResting && rest ? Date.parse(rest.startedAt) : null,
@@ -622,7 +668,8 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     await finishActiveWorkout(summary);
     await rememberTemplateExercises(completedWorkout);
     setConfirmEnd(false);
-    navigation.navigate("WorkoutSummary", { workoutId: completedWorkout.workoutId });
+    // Phones open the completion sheet; Done there returns to Today.
+    navigation.navigate("WorkoutSummary", isIron ? { workoutId: completedWorkout.workoutId, complete: true } : { workoutId: completedWorkout.workoutId });
   }
 
   /** The template learns today's exercises and order. The workout itself is already saved, so this cannot fail it. */
@@ -836,6 +883,10 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     persist((active) => {
       if (!active.rest) return active;
       const elapsed = Math.max(0, (Date.now() - Date.parse(active.rest.startedAt)) / 1000);
+      if (isIron) {
+        const phoneLength = adjustedRestLength(elapsed, seconds);
+        return { ...active, rest: phoneLength === null ? null : { ...active.rest, seconds: phoneLength } };
+      }
       const length = Math.round(Math.min(restLimits.max, Math.max(restLimits.min, elapsed + Math.max(0, seconds))));
       return { ...active, rest: { ...active.rest, seconds: length } };
     });
@@ -854,7 +905,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
     const bests = history.map(best);
     const top = Math.max(0, ...bests);
     return <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
-      <Body style={styles.planMeta}>{`${history.length} ${history.length === 1 ? "session" : "sessions"}${loaded && top > 0 ? ` · best e1RM ${formatFlowLoad(Math.round(weightFromStorageUnit(top, unitSystem)))} ${unitSystem}` : ""}`}</Body>
+      <Body style={styles.planMeta}>{`${history.length} ${history.length === 1 ? "session" : "sessions"}${loaded && top > 0 ? ` · best ${isIron ? "estimated max" : "e1RM"} ${formatFlowLoad(Math.round(weightFromStorageUnit(top, unitSystem)))} ${unitSystem}` : ""}`}</Body>
       {history.map((entry, index) => {
         const machine = entry.machineProfileId ? machineProfiles.find((profile) => profile.id === entry.machineProfileId)?.label ?? null : null;
         let working = 0;
@@ -897,6 +948,15 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
           <Body style={styles.primaryText}>Open full view</Body>
         </Pressable>
       </View>;
+    } else if (needsPlan && isIron) {
+      body = <>
+        <Text accessibilityRole="header" style={styles.phoneTitle}>What are you doing today?</Text>
+        <Body style={styles.focusMeta}>{workout.templateId ? "Pick your exercises in order. Next time this day starts with the same list." : "Pick your exercises in order, or start with one and add more as you go."}</Body>
+        <SearchableExercisePicker exercises={exercises} caption="" disabled={recordingLocked} picked={planPicks}
+          onSelect={(id) => setPlanPicks((picks) => picks.includes(id) ? picks.filter((item) => item !== id) : [...picks, id])}
+          onCreate={createCustomExercise} defaultMuscle={newExerciseMuscle} suggested={newcomer.length ? newcomer : suggested}
+          suggestedLabel={newcomer.length ? "Good to start with" : activeWorkout.plannedMuscles.length ? `Suggested for ${activeWorkout.plannedMuscles.join(" and ")}` : "Suggested"} />
+      </>;
     } else if (needsPlan) {
       body = <ScrollView contentContainerStyle={styles.focusScroll} {...keyboardScrollProps} showsVerticalScrollIndicator={false}>
         {planBuilder}
@@ -914,7 +974,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
           {activeWorkout.completedExercises.length ? <Pressable accessibilityRole="button" disabled={recordingLocked} onPress={() => void finishFromAction()} style={pressableFeedback(styles.primaryButton)}>
             <Body style={styles.primaryText}>{recordingLocked ? "Finishing…" : "Finish workout"}</Body>
           </Pressable> : null}
-          <Pressable accessibilityRole="button" disabled={recordingLocked} onPress={() => setExerciseSheet(true)} style={pressableFeedback(styles.secondaryButton)}>
+          <Pressable accessibilityRole="button" disabled={recordingLocked} onPress={() => openExerciseSheet("add")} style={pressableFeedback(styles.secondaryButton)}>
             <Body style={styles.buttonText}>{activeWorkout.completedExercises.length ? "Add an exercise" : "Choose exercise"}</Body>
           </Pressable>
           {error ? <Body style={styles.error}>{error}</Body> : null}
@@ -990,12 +1050,10 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
       </>;
     }
 
-    return (
-      <FocusShell startedAt={activeWorkout.startedAt} now={clock} position={position} onClose={() => setFocusMenu(true)} stepKey={stepKey}
-        onMinimise={() => openRoute("Home")} liftLabel={progress.length ? `Lift ${Math.min(currentPosition, progress.length)} of ${progress.length}` : null}>
-        {body}
-        <Modal visible={focusMenu} transparent animationType="none" statusBarTranslucent onRequestClose={() => setFocusMenu(false)} onDismiss={runAfterMenu}>
-          <BottomSheet title="Workout" closeLabel="Keep going" onClose={() => setFocusMenu(false)}>
+    const sheets = (
+      <>
+        <SheetModal visible={focusMenu} transparent animationType="none" statusBarTranslucent onRequestClose={() => { setFocusMenu(false); setFinishAsk(false); }} onDismiss={runAfterMenu}>
+          {isIron ? phoneMenuSheet(anythingDone, savedCount) : <BottomSheet title="Workout" closeLabel="Keep going" onClose={() => setFocusMenu(false)}>
             <View style={styles.focusSheet}>
               <Body style={styles.focusMeta}>{menuStatus}</Body>
               <Pressable accessibilityRole="button" disabled={recordingLocked} onPress={() => closeMenuThen(() => {
@@ -1011,11 +1069,12 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
                 <Body style={styles.buttonText}>{`Skip ${exerciseName} today`}</Body>
               </Pressable> : null}
               <Pressable accessibilityRole="button" onPress={() => closeMenuThen(() => openRoute("Home"))} style={pressableFeedback(styles.secondaryButton)}>
-                <Body style={styles.buttonText}>Leave flow · workout keeps running</Body>
+                <Body style={styles.buttonText}>{isIron ? "Minimise · workout keeps running" : "Leave flow · workout keeps running"}</Body>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => closeMenuThen(() => openRoute("ActiveWorkout"))} style={pressableFeedback(styles.secondaryButton)}>
+              {/* Phones have one logger: sets are fixed by tapping them in the table. */}
+              {isIron ? null : <Pressable accessibilityRole="button" onPress={() => closeMenuThen(() => openRoute("ActiveWorkout"))} style={pressableFeedback(styles.secondaryButton)}>
                 <Body style={styles.buttonText}>Edit sets in the full view</Body>
-              </Pressable>
+              </Pressable>}
               {anythingDone ? <>
                 <HoldButton label="Hold to discard workout" disabled={recordingLocked} onConfirm={() => closeMenuThen(() => { void discardWorkout(); })} />
                 <Body style={styles.planMeta}>{savedCount
@@ -1023,10 +1082,10 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
                   : "Discarding drops the sets logged so far."}</Body>
               </> : null}
             </View>
-          </BottomSheet>
-        </Modal>
-        <Modal visible={exerciseSheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setExerciseSheet(false)}>
-          <BottomSheet title="Exercises" onClose={() => setExerciseSheet(false)}>
+          </BottomSheet>}
+        </SheetModal>
+        <SheetModal visible={exerciseSheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setExerciseSheet(false)}>
+          {isIron ? phoneExerciseSheet() : <BottomSheet title="Exercises" onClose={() => setExerciseSheet(false)}>
             <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
               {progress.length ? planStrip : null}
               {selectedExercise && !pendingSave ? <View style={styles.swapCard}>
@@ -1055,35 +1114,427 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
                 onCreate={createCustomExercise} defaultMuscle={newExerciseMuscle} suggested={suggested}
                 suggestedLabel={activeWorkout.plannedMuscles.length ? `Suggested for ${activeWorkout.plannedMuscles.join(" / ")}` : "Suggested"} />
             </ScrollView>
-          </BottomSheet>
-        </Modal>
-        <Modal visible={machineSheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setMachineSheet(false)}>
+          </BottomSheet>}
+        </SheetModal>
+        <SheetModal visible={machineSheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setMachineSheet(false)}>
           <BottomSheet title="Machine" eyebrow={exerciseName} closeLabel="Done" onClose={() => setMachineSheet(false)}>
             <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps}>
-              <Body style={styles.planMeta}>The machine sets the weight stack picture and the dial's step. Each machine keeps its own history.</Body>
-              {selectedExercise ? <MachineProfilePanel profiles={exerciseMachineProfiles} selectedProfileId={current.machineProfileId} exerciseId={selectedExercise.id}
+              <Body style={styles.planMeta}>{isIron ? "Optional. Name the machine you use and its weights and records stay separate from other machines." : "The machine sets the weight stack picture and the dial's step. Each machine keeps its own history."}</Body>
+              {selectedExercise ? <MachineProfilePanel embedded={isIron} profiles={exerciseMachineProfiles} selectedProfileId={current.machineProfileId} exerciseId={selectedExercise.id}
                 exerciseName={selectedExercise.name} unitSystem={unitSystem} lastLoad={lastMachineLoad}
                 onSelectProfile={(machineProfileId) => updateDraft({ machineProfileId })} onSaveProfile={saveMachineProfile} onDeleteProfile={deleteMachineProfile} /> : null}
             </ScrollView>
           </BottomSheet>
-        </Modal>
-        <Modal visible={historySheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setHistorySheet(false)}>
-          <BottomSheet title="History" eyebrow={exerciseName} closeLabel="Done" onClose={() => setHistorySheet(false)}>
+        </SheetModal>
+        <SheetModal visible={historySheet} transparent animationType="none" statusBarTranslucent onRequestClose={() => setHistorySheet(false)}>
+          <BottomSheet title={isIron ? "Earlier sessions" : "History"} eyebrow={exerciseName} closeLabel="Done" onClose={() => setHistorySheet(false)}>
             {historyList()}
           </BottomSheet>
-        </Modal>
-        <Modal visible={noteOpen} transparent animationType="none" statusBarTranslucent onRequestClose={() => setNoteOpen(false)}>
+        </SheetModal>
+        <SheetModal visible={noteOpen} transparent animationType="none" statusBarTranslucent onRequestClose={() => setNoteOpen(false)}>
           <BottomSheet title="Note" eyebrow={exerciseName} closeLabel="Done" onClose={() => setNoteOpen(false)}>
             <View style={styles.focusSheet}>
               <TextInput accessibilityLabel={`Note for ${exerciseName}`} autoFocus multiline value={current.notes} editable={!recordingLocked && !pendingSave}
-                onChangeText={(notes) => updateDraft({ notes })} placeholder="Seat height, grip, how it felt" placeholderTextColor={palette.muted} style={[styles.input, styles.focusNote]} />
+                onChangeText={(notes) => updateDraft({ notes })} placeholder="Seat height, grip, how it felt" placeholderTextColor={palette.muted} style={[styles.input, styles.focusNote, isIron && { borderWidth: 0 }]} />
               <Pressable accessibilityRole="button" onPress={() => setNoteOpen(false)} style={pressableFeedback(styles.primaryButton)}>
                 <Body style={styles.primaryText}>Done</Body>
               </Pressable>
             </View>
           </BottomSheet>
-        </Modal>
+        </SheetModal>
+        {isIron ? setOptionsSheet() : null}
+        {isIron ? weightStepSheet() : null}
+        {isIron ? doneExerciseSheet() : null}
+      </>
+    );
+    if (isIron) {
+      const special = blocked || needsPlan || !selectedExercise || pendingSave || !current.sets.length;
+      const footer = needsPlan && !blocked ? <Button label={planPicks.length ? `Start with ${planPicks.length} ${planPicks.length === 1 ? "exercise" : "exercises"}` : "Pick an exercise to start"} variant="primary" size="lg" fullWidth
+        disabled={!planPicks.length || recordingLocked} onPress={startPlan} /> : null;
+      return hybridLogger(special ? <View style={styles.phoneSpecial}>{current.sets.length || !selectedExercise || pendingSave || blocked || needsPlan ? body : <View style={styles.focusCenter}>
+        <Pressable accessibilityRole="button" onPress={() => addFlowSet()} style={pressableFeedback(styles.primaryButton)}>
+          <Body style={styles.primaryText}>Add a set</Body>
+        </Pressable>
+      </View>}</View> : null, sheets, anythingDone, footer);
+    }
+    return (
+      <FocusShell startedAt={activeWorkout.startedAt} now={clock} position={position} onClose={() => setFocusMenu(true)} stepKey={stepKey}
+        onMinimise={() => openRoute("Home")} liftLabel={progress.length ? `Lift ${Math.min(currentPosition, progress.length)} of ${progress.length}` : null}>
+        {body}
+        {sheets}
       </FocusShell>
+    );
+  }
+
+  /** Set options (the ⋯ beside the main button): runs the next step once the sheet has gone, like the workout menu. */
+  function closeOptionsThen(next: () => void) {
+    setSetOptions(false);
+    if (Platform.OS !== "ios") return next();
+    afterOptions.current = next;
+    setTimeout(runAfterOptions, 600);
+  }
+  function runAfterOptions() {
+    const next = afterOptions.current;
+    afterOptions.current = null;
+    next?.();
+  }
+
+  /** Opens the exercise sheet for one job. */
+  function openExerciseSheet(mode: "swap" | "add" | "plan") {
+    setSheetMode(mode === "swap" && !selectedExercise ? "add" : mode);
+    setAddPicks([]);
+    setExerciseSheet(true);
+  }
+
+  /** Phones: everything about the workout as a whole, or the question Finish asks while sets are left. */
+  function phoneMenuSheet(anythingDone: boolean, savedCount: number) {
+    const exerciseName = selectedExercise?.name ?? "Exercise";
+    const close = () => { setFocusMenu(false); setFinishAsk(false); };
+    const { done, left } = workoutSetCounts();
+    if (finishAsk) {
+      return <BottomSheet title="Finish with sets left?" closeLabel="Keep going" onClose={close}>
+        <View style={styles.focusSheet}>
+          <Body style={styles.focusMeta}>{`${done} ${done === 1 ? "set" : "sets"} logged and saved. The ${left === 1 ? "one you haven't" : `${left} you haven't`} logged won't be recorded.`}</Body>
+          <Button label="Finish workout" variant="primary" size="lg" fullWidth disabled={recordingLocked} onPress={() => closeMenuThen(() => { setFinishAsk(false); void finishAll(); })} />
+          <Button label="Keep going" size="lg" fullWidth onPress={close} />
+        </View>
+      </BottomSheet>;
+    }
+    return <BottomSheet title={workoutTitle(activeWorkout.workoutLabel, activeWorkout.plannedMuscles)} closeLabel="Keep going" onClose={close}>
+      <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
+        {anythingDone ? <Body style={styles.focusMeta}>{`${done} ${done === 1 ? "set" : "sets"} logged${left ? `, ${left} to go` : ""}.`}</Body> : <Body style={styles.focusMeta}>Nothing logged yet.</Body>}
+        <GroupedList>
+          {progress.length ? <ListRow title="Edit today's plan" subtitle="Reorder, superset or remove exercises" disabled={recordingLocked || pendingSave} onPress={() => closeMenuThen(() => openExerciseSheet("plan"))} /> : null}
+          <ListRow title="Add exercises" disabled={recordingLocked || pendingSave} onPress={() => closeMenuThen(() => openExerciseSheet("add"))} />
+          {selectedExercise && !pendingSave && loggedSetCount > 0 && flowRow !== null ? <ListRow title={`End ${exerciseName} here`} subtitle={nextSlotName && !partners.length ? `Next: ${nextSlotName}` : "Skips its remaining sets"} chevron={false} disabled={recordingLocked} onPress={() => { close(); endCurrentHere(); }} />
+            : selectedExercise && !pendingSave && loggedSetCount === 0 ? <ListRow title={`Skip ${exerciseName} today`} chevron={false} disabled={recordingLocked} onPress={() => { close(); skipCurrentToday(); }} /> : null}
+          <ListRow title="Leave it running" subtitle="Come back from the bar above the tabs" chevron={false} onPress={() => closeMenuThen(() => openRoute("Home"))} />
+        </GroupedList>
+        <Button label={anythingDone ? "Finish workout" : "Discard workout"} variant={anythingDone ? "primary" : "danger"} size="lg" fullWidth disabled={recordingLocked}
+          onPress={() => closeMenuThen(() => { void (anythingDone ? finishAll() : finishFromAction()); })} />
+        {anythingDone ? <>
+          <HoldButton label="Hold to discard workout" disabled={recordingLocked} onConfirm={() => closeMenuThen(() => { void discardWorkout(); })} />
+          <Body style={styles.planMeta}>{savedCount
+            ? `Discarding deletes the ${savedCount === 1 ? "saved exercise" : `${savedCount} saved exercises`} too.`
+            : "Discarding drops the sets logged so far."}</Body>
+        </> : null}
+      </ScrollView>
+    </BottomSheet>;
+  }
+
+  /** Phones: the exercise sheet, doing one job at a time. */
+  function phoneExerciseSheet() {
+    const exerciseName = selectedExercise?.name ?? "Exercise";
+    const close = () => setExerciseSheet(false);
+    const suggestedLabel = activeWorkout.plannedMuscles.length ? `Suggested for ${activeWorkout.plannedMuscles.join(" and ")}` : "Suggested";
+    if (sheetMode === "plan") {
+      return <BottomSheet title="Today's plan" closeLabel="Done" onClose={close}>
+        <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
+          {planStrip}
+          <GroupedList>
+            {/* The drag has a tap for the same thing. */}
+            {current.slotId && partners.length ? <ListRow title="Stop the superset" subtitle={`Do ${exerciseName} on its own`} disabled={recordingLocked || pendingSave} onPress={() => {
+              // In a pair, taking the other one out leaves this exercise where it is.
+              const others = supersetSlots(workout, current.slotId).filter((slot) => slot.id !== current.slotId);
+              const id = others.length === 1 ? others[0].id : current.slotId!;
+              persist((active) => unlinkWorkoutSlot(active, id));
+            }} />
+              : current.slotId && nextSlot && nextSlotName ? <ListRow title={`Superset with ${nextSlotName}`} subtitle={`Take turns, set by set, with ${exerciseName}`} disabled={recordingLocked || pendingSave} onPress={() => { const id = current.slotId!; persist((active) => pairWorkoutSlots(active, nextSlot.id, id)); }} /> : null}
+            <ListRow title="Add exercises" tone="accent" onPress={() => { setAddPicks([]); setSheetMode("add"); }} />
+          </GroupedList>
+        </ScrollView>
+      </BottomSheet>;
+    }
+    if (sheetMode === "add") {
+      return <BottomSheet title={selectedExercise || progress.length ? "Add exercises" : "Choose exercises"} onClose={close}>
+        <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
+          <SearchableExercisePicker exercises={exercises} caption="" disabled={recordingLocked || pendingSave} picked={addPicks}
+            onSelect={(id) => setAddPicks((picks) => picks.includes(id) ? picks.filter((item) => item !== id) : [...picks, id])}
+            onCreate={createCustomExercise} defaultMuscle={newExerciseMuscle} suggested={suggested.filter((exercise) => !progress.some((item) => item.slot.exerciseId === exercise.id))} suggestedLabel={suggestedLabel} />
+        </ScrollView>
+        <Button label={addPicks.length ? `Add ${addPicks.length} ${addPicks.length === 1 ? "exercise" : "exercises"}` : "Pick exercises to add"} variant="primary" size="lg" fullWidth
+          disabled={!addPicks.length || recordingLocked || pendingSave} style={styles.sheetAction} onPress={() => {
+            const picks = addPicks;
+            close();
+            persist((active) => picks.reduce((next, id) => appendWorkoutSlot(next, id, null), active));
+          }} />
+      </BottomSheet>;
+    }
+    return <BottomSheet title={`Swap ${exerciseName}`} onClose={close}>
+      <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
+        {loggedSetCount ? <Body style={styles.planMeta}>{`Your ${loggedSetCount} logged ${loggedSetCount === 1 ? "set is" : "sets are"} saved first.`}</Body>
+          : current.slotId ? <SegmentedControl accessibilityLabel={`What happens to ${exerciseName}`} value={swapMode} onChange={setSwapMode}
+            options={[{ key: "skip", label: "Replace it today" }, { key: "later", label: "Do it later" }]} /> : null}
+        {alternatives.length ? <>
+          <Body style={styles.phoneOverline}>{`Other ${selectedExercise?.primary_muscle.toLowerCase()} exercises`}</Body>
+          <GroupedList>
+            {alternatives.map((item) => <ListRow key={item.exercise.id} title={item.exercise.name} value={item.detail === "new" ? "not logged yet" : item.detail} chevron={false}
+              accessibilityLabel={`Swap to ${item.exercise.name}${item.detail === "new" ? ", not logged yet" : `, last ${item.detail}`}`} disabled={recordingLocked} onPress={() => swapTo(item.exercise.id)} />)}
+          </GroupedList>
+        </> : null}
+        <SearchableExercisePicker exercises={exercises.filter((exercise) => exercise.id !== current.exerciseId)} caption="All exercises" disabled={recordingLocked || pendingSave} onSelect={swapTo}
+          onCreate={createCustomExercise} defaultMuscle={newExerciseMuscle} />
+      </ScrollView>
+    </BottomSheet>;
+  }
+
+  /** Phones: a finished exercise's saved sets, from its ticked chip. */
+  function doneExerciseSheet() {
+    const item = progress.find((entry) => entry.slot.id === doneSlot && entry.status === "done");
+    const entry = item ? activeWorkout.completedExercises.find((saved) => saved.exerciseId === item.slot.exerciseId && (item.sessionId === undefined || saved.sessionId === item.sessionId)) : undefined;
+    const exercise = exercises.find((candidate) => candidate.id === item?.slot.exerciseId);
+    const saved = recorded.entries.find((candidate) => candidate.exerciseId === item?.slot.exerciseId);
+    const bodyweight = isBodyweightLoadType(getExerciseLoadType(exercise ?? ""));
+    let working = 0;
+    const sessionId = Number.isSafeInteger(entry?.sessionId) ? Number(entry?.sessionId) : null;
+    return <><SheetModal visible={Boolean(item)} transparent animationType="none" statusBarTranslucent onRequestClose={() => setDoneSlot(null)} onDismiss={afterDone.onDismiss}>
+      {item ? <BottomSheet title={exercise?.name ?? "Exercise"} eyebrow="Done and saved" closeLabel="Close" onClose={() => setDoneSlot(null)}>
+        <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
+          {saved ? <GroupedList>
+            {saved.sets.map((set, index) => <ListRow key={index} title={set.isWarmup ? "Warm-up" : `Set ${++working}`} valueTone="ink"
+              value={loadReps({ weight: Number(formatWeightInput(set.loadLb, unitSystem)), reps: set.reps }, bodyweight)} />)}
+          </GroupedList> : <Body style={styles.focusMeta}>{entry ? "These sets are saved. Open History to see them." : "Saved."}</Body>}
+          <GroupedList>
+            {sessionId !== null ? <ListRow title="Correct a set" onPress={() => { afterDone.after(() => setFixingEntry(sessionId)); setDoneSlot(null); }} /> : null}
+            <ListRow title={`Do more ${exercise?.name ?? "sets"}`} tone="accent" disabled={recordingLocked} onPress={() => { const id = item.slot.exerciseId; setDoneSlot(null); addSlot(id); }} />
+          </GroupedList>
+        </ScrollView>
+      </BottomSheet> : null}
+    </SheetModal>
+    <EntrySheet sessionId={fixingEntry} correctOnly onClose={() => setFixingEntry(null)} />
+    </>;
+  }
+
+  function setOptionsSheet() {
+    const exerciseName = selectedExercise?.name ?? "Exercise";
+    const now = (next: () => void) => () => { setSetOptions(false); next(); };
+    return (
+      <SheetModal visible={setOptions} transparent animationType="none" statusBarTranslucent onRequestClose={() => setSetOptions(false)} onDismiss={runAfterOptions}>
+        <BottomSheet title={exerciseName} closeLabel="Done" onClose={() => setSetOptions(false)}>
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
+            {editing !== null ? <GroupedList>
+              <ListRow title="Un-log this set" subtitle="Puts it back in the queue" chevron={false} disabled={recordingLocked} onPress={now(unlogEditedSet)} />
+            </GroupedList> : <GroupedList>
+              <ListRow title="Add a set" chevron={false} disabled={recordingLocked} onPress={now(() => addFlowSet())} />
+              <ListRow title="Add a warm-up set" subtitle="About half the working weight, up next" chevron={false} disabled={recordingLocked} onPress={now(() => addFlowSet(true))} />
+            </GroupedList>}
+            <GroupedList>
+              <ListRow title="Note" subtitle={current.notes || null} disabled={recordingLocked} onPress={() => closeOptionsThen(() => setNoteOpen(true))} />
+              {machineLoad ? <ListRow title="Machine" subtitle="Its weight step, photo and own history" value={selectedMachineProfile?.label ?? "Not set"} disabled={recordingLocked} onPress={() => closeOptionsThen(() => setMachineSheet(true))} /> : null}
+              <ListRow title="Weight step" subtitle="How far − and + move the weight" value={`${formatFlowLoad(flowStep)} ${unitSystem}`} disabled={!loadStepId} onPress={() => closeOptionsThen(() => setStepDraft(""))} />
+              <ListRow title="Earlier sessions" onPress={() => closeOptionsThen(() => setHistorySheet(true))} />
+            </GroupedList>
+            <GroupedList>
+              <ListRow title="Swap exercise" disabled={recordingLocked} onPress={() => closeOptionsThen(() => openExerciseSheet("swap"))} />
+              {selectedExercise && !pendingSave && loggedSetCount > 0 && flowRow !== null ? <ListRow title={`End ${exerciseName} here`} subtitle="Skips the sets you haven't logged" chevron={false} disabled={recordingLocked} onPress={now(endCurrentHere)} /> : null}
+              {selectedExercise && !pendingSave && loggedSetCount === 0 ? <ListRow title={`Skip ${exerciseName} today`} chevron={false} disabled={recordingLocked} onPress={now(skipCurrentToday)} /> : null}
+            </GroupedList>
+          </ScrollView>
+        </BottomSheet>
+      </SheetModal>
+    );
+  }
+
+  /** How far the logger's − and + move the weight, remembered for this exercise (on this machine). */
+  function weightStepSheet() {
+    const choices = [...new Set([...loadStepChoices(unitSystem), flowStep])].sort((a, b) => a - b);
+    const close = () => {
+      // However the sheet closes, a typed step is kept.
+      const typed = parseTyped(stepDraft ?? "", false);
+      if (typed !== null && isLoadStep(typed) && typed !== flowStep) saveLoadStep(typed);
+      setStepDraft(null);
+    };
+    return (
+      <SheetModal visible={stepDraft !== null} transparent animationType="none" statusBarTranslucent onRequestClose={close}>
+        <BottomSheet title="Weight step" eyebrow={selectedExercise?.name ?? "Exercise"} closeLabel="Done" onClose={close}>
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.focusSheet} {...keyboardDismissProps} showsVerticalScrollIndicator={false}>
+            <Body style={styles.planMeta}>{machineLoad && selectedMachineProfile ? `Remembered for this exercise on ${selectedMachineProfile.label}.` : "Remembered for this exercise only."}</Body>
+            <ChoiceList label="Weight step" options={choices.map((step) => ({ key: step, label: `${formatFlowLoad(step)} ${unitSystem}` }))} value={flowStep}
+              onChange={(step) => { saveLoadStep(step); setStepDraft(null); }} />
+            <GroupedList>
+              <ControlRow title={`Another step, ${unitSystem}`}>
+                <TextInput accessibilityLabel={`Another weight step in ${unitSystem === "kg" ? "kilograms" : "pounds"}`} value={stepDraft ?? ""} onChangeText={setStepDraft} onSubmitEditing={close}
+                  keyboardType="decimal-pad" returnKeyType="done" maxLength={5} placeholder="0" placeholderTextColor={palette.muted} style={[styles.input, styles.stepInput]} />
+              </ControlRow>
+            </GroupedList>
+          </ScrollView>
+        </BottomSheet>
+      </SheetModal>
+    );
+  }
+
+  /** Working sets logged and still to do, across the whole workout. */
+  function workoutSetCounts() {
+    const working = (list: LoggedSetDraft[]) => list.filter((set) => !set.isWarmup);
+    const parked = activeWorkout.parkedExercises ?? [];
+    // A saved exercise keeps only a pointer to its sets here; the sets themselves are in the log.
+    const done = activeWorkout.completedExercises.reduce((total, entry) => total + savedWorkingSets(entry, sets), 0)
+      + working(current.sets.filter(isLoggedSet)).length
+      + parked.reduce((total, draft) => total + working(draft.sets.filter(isLoggedSet)).length, 0);
+    const left = (current.exerciseId ? working(current.sets.filter((set) => !isLoggedSet(set))).length : 0)
+      + parked.reduce((total, draft) => total + working(draft.sets.filter((set) => !isLoggedSet(set))).length, 0)
+      + progress.filter((item) => item.status === "pending" && !parked.some((draft) => draft.slotId === item.slot.id))
+        .reduce((total, item) => total + (targetsFor(workout, item.slot.exerciseId).sets ?? 3), 0);
+    return { done, left };
+  }
+
+  /** The Hybrid logger on phones: the same workout, handlers and sheets as flow mode, in the new layout. */
+  function hybridLogger(special: ReactNode | null, sheets: ReactNode, anythingDone: boolean, footer: ReactNode = null) {
+    const exerciseName = selectedExercise?.name ?? "Exercise";
+    const unitWord = unitSystem === "kg" ? "kilograms" : "pounds";
+    const toDisplay = (storage: number) => Number(formatWeightInput(storage, unitSystem));
+    const shown = (set: { weight: number; reps: number }) => loadReps(set, isBodyweightLoadType(loadType));
+    const previousWorking = (recommendation?.latest?.sets ?? []).map((set) => ({ weight: toDisplay(set.weight), reps: set.reps }));
+    const best = bestPerformance?.estimated1RM ?? null;
+    const nowRow = editing ?? flowRow;
+    // Set numbers count working sets only; warm-ups read W.
+    let ordinal = 0;
+    const ordinals = current.sets.map((set) => set.isWarmup ? null : ++ordinal);
+    const targetFor = (index: number) => composerTargets.find((item) => item.draftIndex === index);
+    // One record per lift: the best set logged so far, not every set above the old best.
+    const recordRow = sessionRecordIndex(current.sets.map((set) => set.isWarmup || !isLoggedSet(set) || !(Number(set.weight) > 0) ? null
+      : calculateEstimated1RM(weightToStorageUnit(Number(set.weight), unitSystem), Number(set.reps))), best);
+    const rows: SetTableRow[] = current.sets.map((set, index) => {
+      const logged = isLoggedSet(set);
+      const isNow = index === nowRow;
+      const number = ordinals[index];
+      const target = targetFor(index);
+      const value = isNow && dialValues ? { weight: dialValues.weight, reps: dialValues.reps }
+        : logged ? { weight: Number(set.weight) || 0, reps: Number(set.reps) || 0 }
+        : { weight: Number(set.weight) || (target?.weight !== undefined ? toDisplay(target.weight) : set.isWarmup ? 0 : dialValues?.weight ?? 0), reps: target?.targetReps ?? (Number(set.reps) || (set.isWarmup ? 0 : pendingReps(previousWorking, (number ?? 1) - 1, dialValues?.reps))) };
+      const previous = number !== null ? previousWorking[number - 1] ?? null : null;
+      let versus: SetTableRow["versus"] = null;
+      if (set.isWarmup) versus = { kind: "text", text: "warm-up" };
+      else if (logged && !isNow) {
+        if (index === recordRow) versus = { kind: "best" };
+        else if (previous) {
+          const diff = Math.round((value.weight - previous.weight) * 10) / 10;
+          if (diff !== 0) versus = { kind: "text", text: `${diff > 0 ? "+" : "−"}${formatFlowLoad(Math.abs(diff))} ${unitSystem}`, tone: diff > 0 ? "accent" : "muted" };
+          else {
+            const reps = value.reps - previous.reps;
+            versus = { kind: "text", text: reps === 0 ? "= last" : `${reps > 0 ? "+" : "−"}${Math.abs(reps)}`, tone: reps > 0 ? "accent" : "muted" };
+          }
+        }
+      }
+      const label = number === null ? "W" : String(number);
+      const spokenLoad = isBodyweightLoadType(loadType) && value.weight === 0 ? `${value.reps} reps` : `${formatFlowLoad(value.weight)} ${unitWord}, ${value.reps} reps`;
+      const spoken = `${number === null ? "Warm-up" : `Set ${number}`}, ${spokenLoad}${previous ? `, previous ${formatFlowLoad(previous.weight)} by ${previous.reps}` : ""}${logged && !isNow ? ", done" : isNow ? ", now" : ""}`;
+      return {
+        key: String(index), label, value: value.reps || value.weight ? shown(value) : "—", versus,
+        status: isNow ? "now" : logged ? "done" : "pending", spoken,
+        onPress: logged && !recordingLocked && !pendingSave ? () => { setFlowValues(null); setEditingRow({ exercise: exerciseKey, row: index }); } : undefined
+      };
+    });
+
+    // What was done, not what to do: last session's sets, and your own plan for the day when you set one.
+    const currentTargets = targetsFor(workout, selectedExercise?.id);
+    const lastSets = lastTimeLine(previousWorking, unitSystem, loadType === "bodyweight_plus_load" ? "added" : isBodyweightLoadType(loadType) ? "alone" : "none");
+    const ownPlan = exerciseTargetSummary(currentTargets);
+
+    const { done: doneSets, left: setsWaiting } = workoutSetCounts();
+    const totalSets = doneSets + setsWaiting;
+    const elapsed = formatElapsedWorkoutTime(activeWorkout.startedAt, clock).replace(/^00:/, "");
+    const meta = [elapsed, totalSets ? `${doneSets} of ${totalSets} sets` : null].filter(Boolean).join(" · ");
+
+    const then = progress.filter((item) => item.status === "pending").slice(0, 2).map((item) => {
+      const exercise = exercises.find((entry) => entry.id === item.slot.exerciseId);
+      const last = exercise ? latestSession({ exerciseId: exercise.id, sessions, sets, before: workout.workoutDate }) : null;
+      const top = last?.sets.reduce((bestSet, set) => set.weight > bestSet.weight ? set : bestSet, last.sets[0]);
+      return { key: item.slot.id, name: exercise?.name ?? "Exercise", detail: top ? loadReps({ weight: toDisplay(top.weight), reps: top.reps }, isBodyweightLoadType(getExerciseLoadType(exercise ?? ""))) : null };
+    });
+
+    // The plate note beside "Set 2": how the prefilled load goes on.
+    const ghost = selectedExercise ? flowLoadGhost({ exerciseName: selectedExercise.name, loadType, unitSystem, profile: machineLoad ? selectedMachineProfile : null, barWeight: Number(current.barWeight) }) : null;
+    const weightNow = dialValues?.weight ?? 0;
+    const plates = ghost?.kind === "barbell" ? weightNow > ghost.barWeight ? platesPerSide(weightNow, ghost.barWeight) : weightNow === ghost.barWeight ? "Empty bar" : null
+      : ghost?.kind === "stack" ? stackPlateNote(weightNow, selectedMachineProfile, unitSystem)
+      : ghost?.kind === "plates" && weightNow > 0 ? `${standingPlates(weightNow).map(formatFlowLoad).join(" + ")} on the belt` : null;
+    const plateNote = plates || null;
+
+    const nowNumber = nowRow !== null ? ordinals[nowRow] : null;
+    const setLabel = nowRow === null ? "Done" : editing !== null ? `Fix ${nowNumber === null ? "warm-up" : `set ${nowNumber}`}` : nowNumber === null ? "Warm-up" : `Set ${nowNumber}`;
+    const dialText = dialValues ? shown(dialValues) : "";
+
+    // While resting: the next set and why its numbers changed (the target recalculation).
+    let next: LoggerConsole["next"] = null;
+    if (restActive && editing === null) {
+      if (flowRow !== null && dialValues) {
+        const loggedRows = current.sets.map((set, index) => ({ set, index })).filter(({ set, index }) => index < flowRow && isLoggedSet(set) && !set.isWarmup);
+        const lastLogged = loggedRows.at(-1);
+        const before = loggedRows.at(-2);
+        const reason = lastLogged && ordinals[lastLogged.index] !== null ? restReason({
+          setNumber: ordinals[lastLogged.index]!, logged: { weight: Number(lastLogged.set.weight) || 0, reps: Number(lastLogged.set.reps) || 0 },
+          previous: before ? { weight: Number(before.set.weight) || 0, reps: Number(before.set.reps) || 0 } : null,
+          targetReps: targetFor(lastLogged.index)?.targetReps ?? null, next: dialValues, lastTime: previousWorking[ordinals[lastLogged.index]!] ?? null, unit: unitSystem
+        }) : null;
+        next = { title: nowNumber === null ? "Next · warm-up" : `Next · set ${nowNumber}`, value: dialText,
+          reason: nowNumber === null ? "A lighter set. It doesn't count towards your numbers." : reason };
+      } else if (nextSlotName) next = { title: "Next", value: nextSlotName, reason: `${exerciseName} saves when the rest ends.` };
+      else next = { title: "That was the last set", value: "", reason: "Finish the workout, or add a set from ⋯ when the rest ends." };
+    }
+
+    const logConsole: LoggerConsole | null = selectedExercise && !special ? {
+      setLabel, plateNote,
+      weight: { value: weightNow, step: flowStep, unit: flowWeightCaption(), display: formatFlowLoad(weightNow), spokenUnit: unitWord },
+      reps: dialValues?.reps ?? 1,
+      onWeight: (weight) => setFlowValues({ key: dialKey, weight, reps: dialValues?.reps ?? 1 }),
+      onReps: (reps) => setFlowValues({ key: dialKey, weight: weightNow, reps }),
+      main: {
+        label: nowRow === null ? "Add a set" : `${editing !== null ? "Save" : "Log"} ${dialText}`,
+        spoken: nowRow === null ? "Add a set" : `${editing !== null ? `Save ${setLabel.toLowerCase().replace("fix ", "")} as` : `Log ${setLabel.toLowerCase()},`} ${isBodyweightLoadType(loadType) && weightNow === 0 ? "" : `${formatFlowLoad(weightNow)} ${unitWord}, `}${dialValues?.reps ?? 1} reps`,
+        onLog: nowRow === null ? () => addFlowSet() : editing !== null ? saveEditedSet : () => logFlowSet(),
+        disabled: recordingLocked
+      },
+      rest: restActive && rest && editing === null ? { left: Math.max(0, restRemaining), total: rest.seconds } : null,
+      onSkipRest: endRest,
+      onAdjustRest: (seconds) => setRestRemaining(restRemaining + seconds),
+      next,
+      onMore: () => setSetOptions(true),
+      onCancel: editing !== null ? () => { setFlowValues(null); setEditingRow(null); } : null,
+      status: exerciseLogged && !restActive && editing === null ? `Saving ${exerciseName}…` : null
+    } : null;
+
+    const firstTime = Boolean(selectedExercise) && !loggedSetCount && !recommendation?.latest && !isBodyweightLoadType(loadType);
+    const detail = selectedExercise ? [selectedExercise.primary_muscle, ironEquipment(loadType, selectedExercise.name), partners.length ? `superset with ${partners.join(" and ")}` : null].filter(Boolean).join(" · ") : null;
+    return (
+      <>
+        <WorkoutLogger
+          workoutName={workoutTitle(activeWorkout.workoutLabel, activeWorkout.plannedMuscles)}
+          meta={meta}
+          onMinimise={() => openRoute("Home")}
+          onFinish={() => {
+            // Finishing with sets still to do is asked about; with nothing logged the menu offers to discard.
+            if (anythingDone && !setsWaiting) return void finishAll();
+            setFinishAsk(anythingDone);
+            setFocusMenu(true);
+          }}
+          finishDisabled={recordingLocked}
+          onWorkoutMenu={() => setFocusMenu(true)}
+          chips={progress.length ? {
+            items: planChips, disabled: recordingLocked || pendingSave,
+            onActivate: (id) => {
+              if (progress.some((item) => item.slot.id === id && item.status === "done")) return setDoneSlot(id);
+              const slot = workout.slots?.find((item) => item.id === id);
+              if (slot && slot.id !== current.slotId) activateSlot(slot);
+            },
+            onRemove: removeSlot,
+            onMove: (id, targetId, placement) => persist((active) => moveWorkoutSlot(active, id, targetId, placement)),
+            onPair: (id, targetId) => persist((active) => pairWorkoutSlots(active, id, targetId)),
+            onUnlink: (id) => persist((active) => unlinkWorkoutSlot(active, id)),
+            onAdd: () => openExerciseSheet("add")
+          } : null}
+          exercise={selectedExercise ? { name: exerciseName, detail, plan: ownPlan ? `Your plan: ${ownPlan}` : null, lastTime: lastSets && lastTime ? { ago: lastTime.ago, sets: lastSets } : null, note: currentTargets.note ?? (current.notes || (firstTime ? `${current.machineProfileId && sets.some((set) => set.exercise_id === selectedExercise.id) ? "First time on this machine" : "First time"}. Start light and adjust as you go.` : null)), onPress: () => setHistorySheet(true) } : null}
+          rows={rows}
+          then={partners.length ? [] : then}
+          console={logConsole}
+          footer={special ? footer : null}
+          error={special ? null : error}
+          banner={recorded.resolution !== "complete" ? "Some saved exercise links need review. Their values are kept." : null}
+        >
+          {special}
+        </WorkoutLogger>
+        {sheets}
+      </>
     );
   }
 
@@ -1154,10 +1605,10 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
   }));
   const planStrip = (
     <>
-    <View style={styles.summaryRow}>
+    {isIron ? null : <View style={styles.summaryRow}>
       <Label style={styles.flex}>Today's plan</Label>
       <Body style={styles.planMeta}>{doneCount} of {progress.length} done</Body>
-    </View>
+    </View>}
     <PlanChips items={planChips} disabled={recordingLocked || pendingSave}
       onActivate={(id) => {
         const slot = workout.slots?.find((item) => item.id === id);
@@ -1169,7 +1620,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
       onMove={(id, targetId, placement) => persist((active) => moveWorkoutSlot(active, id, targetId, placement))}
       onPair={(id, targetId) => persist((active) => pairWorkoutSlots(active, id, targetId))}
       onUnlink={(id) => persist((active) => unlinkWorkoutSlot(active, id))}
-      trailing={<Pressable accessibilityRole="button" accessibilityLabel="Add an exercise to today's plan" accessibilityState={{ expanded: addingSlot }} disabled={recordingLocked}
+      trailing={isIron ? null : <Pressable accessibilityRole="button" accessibilityLabel="Add an exercise to today's plan" accessibilityState={{ expanded: addingSlot }} disabled={recordingLocked}
         onPress={() => setAddingSlot(!addingSlot)} style={pressableFeedback([styles.planChip, styles.planAdd])}>
         <Plus size={16} color={palette.ink} />
       </Pressable>} />
@@ -1330,7 +1781,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
       ))}
       </View> : null}
 
-      <Modal visible={confirmEnd} transparent animationType="none" statusBarTranslucent onRequestClose={() => setConfirmEnd(false)}>
+      <SheetModal visible={confirmEnd} transparent animationType="none" statusBarTranslucent onRequestClose={() => setConfirmEnd(false)}>
         <BottomSheet title="End workout?" closeLabel="Continue workout" onClose={() => setConfirmEnd(false)}>
           <View style={styles.sheetBody}>
             <Body>{pendingSave
@@ -1363,7 +1814,7 @@ function ActiveGuidedWorkoutScreen({ activeWorkout, focus }: { activeWorkout: Ac
             </View>
           </View>
         </BottomSheet>
-      </Modal>
+      </SheetModal>
     </Screen>
   );
 
@@ -1496,6 +1947,14 @@ function ironEquipment(loadType: ExerciseLoadType, name: string) {
   return match ? match[0].replace(/^./, (letter) => letter.toUpperCase()) : null;
 }
 
+/** "45 + 25 a side", or what the plates really come to when the load can't be made exactly: "45 + 45 + 25 a side makes 275". */
+function platesPerSide(load: number, barWeight: number) {
+  const plates = standingPlates((load - barWeight) / 2, 8);
+  if (!plates.length) return null;
+  const made = barWeight + plates.reduce((sum, plate) => sum + plate, 0) * 2;
+  return `${plates.map(formatFlowLoad).join(" + ")} a side${Math.abs(made - load) > 0.01 ? ` makes ${formatFlowLoad(made)}` : ""}`;
+}
+
 function formatFlowLoad(load: number) {
   return String(Math.round(load * 100) / 100);
 }
@@ -1582,54 +2041,58 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.md },
   titleCopy: { flex: 1, minWidth: 0 },
   flex: { flex: 1, gap: spacing.xs },
-  timer: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: palette.accentSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: isIron ? ironMetrics.radius : 12 },
+  timer: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: spacing.xs, backgroundColor: palette.accentSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: isIron ? hybridMetrics.radius : 12 },
   timerText: { color: palette.ink, fontWeight: "900", fontVariant: ["tabular-nums"] },
   summaryRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  guidance: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 10, padding: spacing.md, gap: spacing.xs },
+  guidance: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? hybridMetrics.radius : 10, padding: spacing.md, gap: spacing.xs },
   // Primary action is declared last for reading order, shown first visually.
   actions: { flexDirection: "column-reverse", gap: spacing.sm },
   footerActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: spacing.sm },
-  primaryButton: { minHeight: 46, borderRadius: isIron ? ironMetrics.radius : 9, backgroundColor: palette.action, alignItems: "center", justifyContent: "center", flexDirection: "row", paddingHorizontal: spacing.lg, ...iron({ minHeight: ironMetrics.button, borderRadius: ironMetrics.radius }) },
-  primaryText: { color: palette.onAction, fontWeight: "900", ...iron({ ...ironType.button }) },
-  secondaryButton: { minHeight: 44, borderRadius: isIron ? ironMetrics.radius : 12, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.xs, paddingHorizontal: spacing.md, backgroundColor: palette.surfaceAlt, ...iron({ minHeight: 52, borderRadius: ironMetrics.radius, backgroundColor: "transparent" }) },
-  endButton: { minHeight: 44, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
+  primaryButton: { minHeight: 46, borderRadius: isIron ? hybridMetrics.radius : 9, backgroundColor: palette.action, alignItems: "center", justifyContent: "center", flexDirection: "row", paddingHorizontal: spacing.lg, ...iron({ minHeight: hybridMetrics.button, borderRadius: hybridMetrics.radius }) },
+  primaryText: { color: palette.onAction, fontWeight: "900", ...iron({ ...hybridType.headline }) },
+  secondaryButton: { minHeight: 44, borderRadius: isIron ? hybridMetrics.radius : 12, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: spacing.xs, paddingHorizontal: spacing.md, backgroundColor: palette.surfaceAlt, ...iron({ minHeight: 52, borderRadius: hybridMetrics.radius, backgroundColor: "transparent" }) },
+  endButton: { minHeight: 44, borderRadius: isIron ? hybridMetrics.radius : 12, backgroundColor: palette.surfaceAlt, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.lg },
   buttonText: { color: palette.ink, fontWeight: "800" },
   setRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, width: "100%", minWidth: 0 },
   setNumber: { width: 18, textAlign: "center", flexShrink: 0 },
-  input: { minHeight: 44, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 8, backgroundColor: palette.surface, paddingHorizontal: spacing.sm, color: palette.ink, fontSize: 16 },
+  input: { minHeight: 44, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? hybridMetrics.radius : 8, backgroundColor: palette.surface, paddingHorizontal: spacing.sm, color: palette.ink, fontSize: 16 },
   setInput: { flex: 1, flexBasis: 0, minWidth: 0 },
-  setKindButton: { minHeight: 42, flexShrink: 0, borderRadius: isIron ? ironMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, justifyContent: "center", paddingHorizontal: spacing.xs },
+  setKindButton: { minHeight: 42, flexShrink: 0, borderRadius: isIron ? hybridMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, justifyContent: "center", paddingHorizontal: spacing.xs },
   setKindButtonActive: { backgroundColor: palette.accentSoft, borderColor: palette.accent },
   setKindText: { color: palette.ink, fontWeight: "800", fontSize: 11 },
   setKindTextActive: { color: palette.accent },
   notes: { minHeight: 72, textAlignVertical: "top", paddingTop: spacing.sm },
-  iconButton: { width: 42, height: 42, flexShrink: 0, borderRadius: isIron ? ironMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
-  barCalculator: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 10, padding: spacing.md, gap: spacing.md },
+  iconButton: { width: 42, height: 42, flexShrink: 0, borderRadius: isIron ? hybridMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, alignItems: "center", justifyContent: "center" },
+  barCalculator: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? hybridMetrics.radius : 10, padding: spacing.md, gap: spacing.md },
   calculatorInputRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  resetButton: { minHeight: 44, borderRadius: isIron ? ironMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, justifyContent: "center", paddingHorizontal: spacing.md },
+  resetButton: { minHeight: 44, borderRadius: isIron ? hybridMetrics.radius : 8, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, justifyContent: "center", paddingHorizontal: spacing.md },
   barInput: { width: 68 },
   loadedBar: { height: 62, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   plateStack: { flexDirection: "row", alignItems: "center", height: 62 },
   plate: { borderRadius: 2, marginHorizontal: 1 },
   sleeve: { width: 14, height: 7, backgroundColor: palette.muted },
   shaft: { width: 98, height: 4, backgroundColor: palette.ink },
-  plateControl: { flexDirection: "row", alignItems: "center", gap: spacing.xs, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 8, padding: spacing.xs },
+  plateControl: { flexDirection: "row", alignItems: "center", gap: spacing.xs, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? hybridMetrics.radius : 8, padding: spacing.xs },
   swatch: { width: 8, height: 20, borderRadius: 2 },
   countButton: { width: 26, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: palette.surface, borderRadius: 6 },
   error: { color: palette.danger, fontWeight: "800" },
   sheetBody: { paddingHorizontal: spacing.sm, gap: spacing.md },
   disabledButton: { opacity: 0.45 },
   planChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  planChip: { minHeight: 36, maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, ...iron({ borderRadius: ironMetrics.chipRadius, backgroundColor: "transparent" }) },
-  planChipCurrent: { backgroundColor: ironOr(palette.ink, palette.action), borderColor: ironOr(palette.ink, palette.action) },
+  planChip: { minHeight: 36, maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, ...iron({ borderRadius: hybridMetrics.chipRadius, backgroundColor: "transparent" }) },
+  planChipCurrent: { backgroundColor: palette.action, borderColor: palette.action },
   planChipDone: { backgroundColor: palette.surfaceAlt, borderColor: palette.surfaceAlt },
   planChipLabel: { flexShrink: 1, minHeight: 36, justifyContent: "center" },
   planChipRemove: { width: 20, height: 28, alignItems: "center", justifyContent: "center" },
   planChipText: { color: palette.ink, fontWeight: "700", fontSize: 13, flexShrink: 1 },
-  planChipCurrentText: { color: ironOr(palette.background, palette.onAction) },
+  planChipCurrentText: { color: palette.onAction },
   planChipDoneText: { color: palette.muted, fontWeight: "700", fontSize: 13, flexShrink: 1 },
   planAdd: { paddingHorizontal: spacing.sm, borderStyle: "dashed" },
   planMeta: { color: palette.muted, fontSize: 13, lineHeight: 18 },
+  phoneSpecial: { paddingHorizontal: hybridMetrics.margin, paddingTop: spacing.sm, gap: spacing.md },
+  phoneTitle: { color: palette.ink, ...hybridType.title1 },
+  phoneOverline: { color: palette.muted, ...hybridType.label, marginBottom: -spacing.xs, paddingHorizontal: 4 },
+  sheetAction: { marginTop: spacing.md },
   focusCenter: { flex: 1, justifyContent: "center", gap: spacing.md },
   focusMeta: { color: palette.muted, fontSize: 15, lineHeight: 21 },
   focusScroll: { gap: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xl },
@@ -1641,30 +2104,31 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   focusSuperset: { color: palette.muted, fontSize: 13, fontWeight: "700", marginTop: 2 },
   focusTarget: { color: palette.ink, fontSize: 13, lineHeight: focusChrome.targetLine, fontWeight: "700" },
   focusTargetNote: { color: palette.muted, fontSize: 13, lineHeight: focusChrome.targetLine, textAlign: isIron ? "left" : "center" },
-  swapCard: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 12, padding: spacing.md, gap: spacing.sm },
+  swapCard: { backgroundColor: palette.surfaceAlt, borderRadius: isIron ? hybridMetrics.radius : 12, padding: spacing.md, gap: spacing.sm },
   swapText: { color: palette.ink, fontSize: 13, lineHeight: 18 },
-  segment: { flexDirection: "row", borderRadius: isIron ? ironMetrics.radius : 10, borderWidth: 1, borderColor: palette.border, overflow: "hidden" },
+  segment: { flexDirection: "row", borderRadius: isIron ? hybridMetrics.radius : 10, borderWidth: 1, borderColor: palette.border, overflow: "hidden" },
   segmentItem: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm },
-  segmentItemOn: { backgroundColor: ironOr(palette.ink, palette.action) },
+  segmentItemOn: { backgroundColor: palette.action },
   segmentText: { color: palette.ink, fontSize: 13, fontWeight: "700" },
-  segmentTextOn: { color: ironOr(palette.background, palette.onAction) },
-  altList: { borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt },
+  segmentTextOn: { color: palette.onAction },
+  altList: { borderRadius: isIron ? hybridMetrics.radius : 12, backgroundColor: palette.surfaceAlt },
   altRow: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, paddingHorizontal: spacing.md },
   altRowBorder: { borderTopWidth: 1, borderTopColor: palette.border },
   altName: { color: palette.ink, fontSize: 15, fontWeight: "700", flexShrink: 1 },
-  historyCard: { borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt, padding: spacing.md, gap: spacing.xs },
+  historyCard: { borderRadius: isIron ? hybridMetrics.radius : 12, backgroundColor: isIron ? palette.surface : palette.surfaceAlt, padding: spacing.md, gap: spacing.xs },
   historySet: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 24 },
   historySetValue: { color: palette.ink, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] },
   historyWarmup: { color: palette.muted },
   historyNote: { color: palette.muted, fontSize: 13, lineHeight: 18, fontStyle: "italic", marginTop: spacing.xs },
   focusTitleText: { color: palette.ink, fontSize: 22, lineHeight: focusChrome.titleLine, fontWeight: "800", textAlign: "center", flexShrink: 1,
-    ...iron({ ...ironType.title, lineHeight: ironFocusChrome.titleLine, textAlign: "left" as const }) },
+    ...iron({ ...hybridType.largeTitle, lineHeight: ironFocusChrome.titleLine, textAlign: "left" as const }) },
   focusLink: { minHeight: 40, alignItems: "center", justifyContent: "center" },
   focusLinkText: { color: palette.muted, fontSize: 14, fontWeight: "700", textDecorationLine: "underline" },
   focusSheet: { gap: spacing.md },
   sheetScroll: { flexShrink: 1 },
   focusNote: { minHeight: 110, textAlignVertical: "top", paddingTop: spacing.sm },
-  planSearch: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surface },
+  stepInput: { textAlign: "center", borderWidth: 0, backgroundColor: palette.surfaceAlt, fontVariant: ["tabular-nums"] },
+  planSearch: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? hybridMetrics.radius : 12, backgroundColor: palette.surface },
   planSearchInput: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 16, color: palette.ink },
   planSearchClear: { minHeight: 32, minWidth: 32, alignItems: "center", justifyContent: "center" },
 }));

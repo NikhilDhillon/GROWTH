@@ -15,9 +15,9 @@ import { useFitnessStore } from "@/store/useFitnessStore";
 import type { BodyMeasurementLog } from "@/types";
 import { bodyMeasurementDefinitions, formatCircumference, type BodyMeasurementKey } from "@/utils/bodyMeasurements";
 import { formatShortDate, todayIso } from "@/utils/date";
-import { deleteWithConfirmation } from "@/utils/deletion";
+import { confirmDeletion, deleteWithConfirmation } from "@/utils/deletion";
 import { createRequestId } from "@/utils/requestId";
-import { iron, ironFont, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
+import { iron, hybridWeight, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
@@ -26,10 +26,12 @@ import {
   createBodyCheckInDraft, createBodyCheckInRequest, editedBodyCheckInDraft, hasBodyCheckInInput,
   latestBodyObservations, tapeFieldCount, type BodyCheckInDraft, type BodyCheckInField
 } from "./bodyCheckInForm";
+import { hasUnsavedInput, isLeftoverDay } from "./checkInModel";
+import { HybridCheckIn, type SavedCheckIn } from "./HybridCheckIn";
 
 export function BodyCheckInScreen() {
   const { palette, styles } = useStyles();
-  const navigation = useNavigation<{ setParams: (params: { checkInId?: number }) => void }>();
+  const navigation = useNavigation<{ setParams: (params: { checkInId?: number }) => void; navigate: (route: string, params?: object) => void; goBack: () => void; canGoBack: () => boolean }>();
   const route = useRoute<{ key: string; name: string; params?: { checkInId?: number } }>();
   const logs = useFitnessStore((state) => state.bodyMeasurementLogs);
   const preferences = useFitnessStore((state) => state.bodyUnitPreferences);
@@ -51,6 +53,7 @@ export function BodyCheckInScreen() {
   const draftRef = useRef(draft);
   const accountRef = useRef(accountId);
   const handledRoute = useRef<{ accountId: typeof accountId; id: number } | null>(null);
+  const lastSaved = useRef<SavedCheckIn | null>(null);
   accountRef.current = accountId;
   draftRef.current = draft;
   const requestedId = route.params?.checkInId;
@@ -65,7 +68,7 @@ export function BodyCheckInScreen() {
   useEffect(() => {
     if (requestedId === undefined) { handledRoute.current = null; return; }
     if (!ready || !requestedLog || (handledRoute.current?.id === requestedId && handledRoute.current.accountId === accountId)) return;
-    if (draft.pending) { setError("A recovered save is pending. Retry its unchanged observations before opening another check-in."); return; }
+    if (draft.pending) { setError(isIron ? "Finish saving this check-in first, then open the other one." : "A recovered save is pending. Retry its unchanged observations before opening another check-in."); return; }
     handledRoute.current = { accountId, id: requestedId };
     if (draft.expected?.id !== requestedId) startEdit(requestedLog);
   }, [ready, accountId, requestedId, requestedLog, draft.pending]);
@@ -73,7 +76,17 @@ export function BodyCheckInScreen() {
   // Today's saved check-in (often a weigh-in from Record) opens ready to extend with tape,
   // instead of a blank form that then reports the date as taken.
   const autoOpenedToday = useRef(false);
+  const checkedLeftover = useRef(false);
   useEffect(() => {
+    if (isIron && ready && !checkedLeftover.current) {
+      checkedLeftover.current = true;
+      if (requestedId === undefined && isLeftoverDay(draftRef.current, originalOf(draftRef.current), todayIso())) {
+        const todays = logs.find((log) => log.logged_date === todayIso());
+        autoOpenedToday.current = Boolean(todays);
+        applyReplacement(todays ? editedBodyCheckInDraft(todays, preferences) : createBodyCheckInDraft(todayIso(), preferences));
+        return;
+      }
+    }
     if (autoOpenedToday.current || !ready || requestedId !== undefined || saved) return;
     const current = draftRef.current;
     if (current.pending || current.expected || hasBodyCheckInInput(current) || current.loggedDate !== todayIso()) return;
@@ -96,6 +109,12 @@ export function BodyCheckInScreen() {
 
   function replace(next: BodyCheckInDraft) {
     if (!ready || draftRef.current.pending || savingRef.current || deletingRef.current) return;
+    if (isIron) {
+      // Phones only ask when something typed would be lost.
+      if (!hasUnsavedInput(draftRef.current, originalOf(draftRef.current))) { applyReplacement(next); return; }
+      void confirmDeletion({ title: "Discard what you entered?", message: "It hasn't been saved.", confirmLabel: "Discard" }).then((discard) => { if (discard) applyReplacement(next); });
+      return;
+    }
     if (hasBodyCheckInInput(draftRef.current)) setReplacement(next);
     else applyReplacement(next);
   }
@@ -107,13 +126,26 @@ export function BodyCheckInScreen() {
     setSaved(false);
   }
 
+  function originalOf(value: BodyCheckInDraft) { return value.expected ? editedBodyCheckInDraft(value.expected, value.inputUnits) : null; }
+
+  /** On phones a day that already has a check-in opens it, instead of refusing it at Save. */
+  function changeDate(loggedDate: string) {
+    const current = draftRef.current;
+    if (loggedDate === current.loggedDate) return;
+    const taken = logs.find((log) => log.logged_date === loggedDate && log.id !== current.expected?.id);
+    if (taken && !hasUnsavedInput(current, originalOf(current))) { startEdit(taken); return; }
+    // Today's check-in opened by itself; picking another day means a check-in for that day.
+    if (autoOpenedToday.current && current.expected?.logged_date === todayIso() && !hasUnsavedInput(current, originalOf(current))) { applyReplacement(createBodyCheckInDraft(loggedDate, preferences)); return; }
+    change({ loggedDate });
+  }
+
   function startEdit(log: BodyMeasurementLog) { replace(editedBodyCheckInDraft(log, preferences)); }
 
   async function save() {
     if (!ready || requestedUnavailable || savingRef.current || deletingRef.current) return;
     const current = draftRef.current;
     if (!current.pending && conflicting) {
-      setError("A check-in already exists for this date. Edit that saved check-in or choose another date. Your unfinished values are preserved.");
+      setError(isIron ? "You already have a check-in that day. Open it to change it, or pick another date." : "A check-in already exists for this date. Edit that saved check-in or choose another date. Your unfinished values are preserved.");
       return;
     }
     let attempted;
@@ -135,6 +167,7 @@ export function BodyCheckInScreen() {
       await recordBodyCheckIn(attempted);
       committed = true;
       if (accountRef.current !== savingAccount) return;
+      lastSaved.current = { weight: attempted.weight.trim() ? formatTyped(attempted.weight) : "", loggedDate: attempted.loggedDate, unit: attempted.inputUnits.weight, tape: Object.keys(attempted.measurements).length };
       setSaved(true);
       await clearDraft(createBodyCheckInDraft(todayIso(), preferences));
       if (requestedId !== undefined) navigation.setParams({ checkInId: undefined });
@@ -146,7 +179,8 @@ export function BodyCheckInScreen() {
         || (!committed && (caught instanceof BodyCheckInConflictError || (!current.pending && caught instanceof BodyCheckInValidationError)))) {
         setDraft((value) => value.pending?.requestId === attempted.requestId ? { ...value, pending: null } : value);
       }
-      setError(committed ? `Check-in saved. Its recovery draft could not be cleared; retry acknowledges the same recorded check-in. ${message(caught)}` : message(caught));
+      if (isIron) setError(committed ? "Your check-in is saved, but this form couldn't be cleared." : caught instanceof CaptureDraftConflictError ? "This phone has a newer unfinished check-in. Go back and open Weigh in again to see it." : message(caught));
+      else setError(committed ? `Check-in saved. Its recovery draft could not be cleared; retry acknowledges the same recorded check-in. ${message(caught)}` : message(caught));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -162,8 +196,8 @@ export function BodyCheckInScreen() {
     const deletingAccount = accountId;
     try {
       const result = await deleteWithConfirmation({
-        title: "Delete this whole check-in?",
-        message: `This removes bodyweight, all tape measurements and notes recorded for ${log.logged_date}. Other dates are preserved.`,
+        title: isIron ? "Delete this check-in?" : "Delete this whole check-in?",
+        message: isIron ? `The weight, tape measurements and note from ${formatShortDate(log.logged_date)} will be removed.` : `This removes bodyweight, all tape measurements and notes recorded for ${log.logged_date}. Other dates are preserved.`,
         deleteRecord: () => {
           if (accountRef.current !== deletingAccount) throw new Error("The account changed. Return to the original account before deleting this check-in.");
           return deleteBodyCheckIn(log.id, expected);
@@ -203,6 +237,12 @@ export function BodyCheckInScreen() {
         </Pressable>
     </View>
   );
+
+  if (isIron) return <HybridCheckIn draft={draft} original={originalOf(draft)} logs={logs} locked={locked} ready={ready} saving={saving} deleting={deletingId !== null} unavailable={requestedUnavailable}
+    recoveryFailed={recoveryError !== null} conflicting={conflicting} error={deleteError ?? error} saved={saved ? lastSaved.current : null}
+    onChange={change} onChangeField={updateField} onChangeDate={changeDate} onToggleTape={() => setDraft((current) => ({ ...current, tapeExpanded: !current.tapeExpanded }))} onSave={() => void save()}
+    onEdit={startEdit} onNew={() => replace(createBodyCheckInDraft(todayIso(), preferences))} onDelete={(log) => void remove(log)} onReloadData={() => void hydrate()}
+    onReloadDraft={() => void reload()} onOpen={(page) => page === "weight" ? navigation.navigate("Bodyweight") : navigation.navigate("ProgressDetail", { tab: "body" })} onDone={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home")} />;
 
   return (
     <Screen>
@@ -303,11 +343,12 @@ export function BodyCheckInScreen() {
   );
 }
 
+function formatTyped(weight: string) { return String(Math.round(Number(weight.trim().replace(",", ".")) * 10) / 10); }
 function message(error: unknown) { return error instanceof Error ? error.message : "Could not save this check-in. Please retry."; }
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   heading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  input: { minHeight: 48, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? ironMetrics.radius : 8, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, color: palette.ink, fontSize: 17, backgroundColor: palette.surface },
-  weightInput: { ...iron({ ...ironFont.bold, fontSize: 32, lineHeight: 36, minHeight: 60, fontVariant: ["tabular-nums" as const] }) },
+  input: { minHeight: 48, borderWidth: 1, borderColor: palette.border, borderRadius: isIron ? hybridMetrics.radius : 8, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, color: palette.ink, fontSize: 17, backgroundColor: palette.surface },
+  weightInput: { ...iron({ ...hybridWeight.bold, fontSize: 32, lineHeight: 36, minHeight: 60, fontVariant: ["tabular-nums" as const] }) },
   notes: { minHeight: 80, textAlignVertical: "top" },
   hint: { color: palette.muted, fontSize: 13 },
   expand: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
@@ -316,17 +357,17 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   field: { gap: spacing.sm, borderTopWidth: 1, borderColor: palette.border, paddingTop: spacing.md },
   sides: { flexDirection: "row", gap: spacing.sm },
   side: { flex: 1, minWidth: 0, gap: spacing.xs },
-  secondary: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: isIron ? ironMetrics.radius : 12, backgroundColor: palette.surfaceAlt },
-  primary: { minHeight: isIron ? ironMetrics.button : 48, backgroundColor: palette.action, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, borderRadius: isIron ? ironMetrics.radius : 12, padding: spacing.md },
-  primaryText: { color: palette.onAction, fontWeight: "800", ...iron({ ...ironType.button, fontSize: 20, lineHeight: 24 }) },
+  secondary: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: isIron ? hybridMetrics.radius : 12, backgroundColor: palette.surfaceAlt },
+  primary: { minHeight: isIron ? hybridMetrics.button : 48, backgroundColor: palette.action, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, borderRadius: isIron ? hybridMetrics.radius : 12, padding: spacing.md },
+  primaryText: { color: palette.onAction, fontWeight: "800", ...iron({ ...hybridType.headline, fontSize: 20, lineHeight: 24 }) },
   secondaryText: { color: palette.ink, fontWeight: "700" },
   conflict: { gap: spacing.sm },
   error: { color: palette.danger },
   historyRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, borderTopWidth: 1, borderColor: palette.border, paddingTop: spacing.md },
   historyCopy: { flex: 1, gap: spacing.xs },
-  historyDate: { color: palette.ink, fontWeight: "800", ...iron({ ...ironType.label, fontSize: 15, lineHeight: 18 }) },
+  historyDate: { color: palette.ink, fontWeight: "800", ...iron({ ...hybridType.label, fontSize: 15, lineHeight: 18 }) },
   actions: { flexDirection: "row", gap: spacing.xs },
-  icon: { width: 44, height: 44, borderRadius: isIron ? ironMetrics.radius : 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
+  icon: { width: 44, height: 44, borderRadius: isIron ? hybridMetrics.radius : 8, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: palette.border },
   modalLayer: { flex: 1, justifyContent: "center", backgroundColor: palette.overlay, padding: spacing.lg },
-  modalCard: { width: "100%", maxWidth: 460, alignSelf: "center", backgroundColor: palette.surface, borderRadius: isIron ? ironMetrics.radius : 8, padding: spacing.lg, gap: spacing.md }
+  modalCard: { width: "100%", maxWidth: 460, alignSelf: "center", backgroundColor: palette.surface, borderRadius: isIron ? hybridMetrics.radius : 8, padding: spacing.lg, gap: spacing.md }
 }));

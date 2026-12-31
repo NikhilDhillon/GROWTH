@@ -12,6 +12,7 @@ import { SessionRow } from "@/components/SessionRow";
 import { Body, Label, SectionTitle } from "@/components/Text";
 import { ExerciseLoadType, getExerciseLoadType, isMachineLoadType } from "@/constants/exercises";
 import { addCalendarDays, isCalendarDate } from "@/domain/calendar";
+import { HybridHistoryScreen } from "@/screens/Logs/HybridHistory";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { projectWorkoutHistory } from "@/domain/workoutHistory";
 import { Exercise, LoggedSetDraft, MuscleGroup } from "@/types";
@@ -20,7 +21,7 @@ import { deleteWithConfirmation } from "@/utils/deletion";
 import { buildPreviousLogs, formatLoggedLoad, PreviousLog } from "@/utils/logs";
 import { annotateSessionProgress } from "@/utils/sessionDisplay";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironFont, ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
+import { iron, hybridWeight, hybridMetrics, ironOr, isIron } from "@/utils/ironTheme";
 import { muscles, spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { formatWeight, formatWeightInput } from "@/utils/units";
@@ -43,7 +44,9 @@ const dayPageSize = 10;
 const calendarWeeks = 12;
 type SaveState = "idle" | "saving" | "saved";
 
-export function LogsScreen() {
+export const LogsScreen = isIron ? HybridHistoryScreen : ClassicLogsScreen;
+
+function ClassicLogsScreen() {
   const { palette, styles } = useStyles();
   const navigation = useNavigation<{ navigate: (route: string, params?: object) => void }>();
   const exercises = useFitnessStore((state) => state.exercises);
@@ -581,7 +584,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     backgroundColor: palette.surfaceAlt,
     ...fastTouchStyle
   },
@@ -607,7 +610,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   rowAction: {
     width: 34,
     height: 34,
-    borderRadius: isIron ? ironMetrics.radius : 10,
+    borderRadius: isIron ? hybridMetrics.radius : 10,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
@@ -629,7 +632,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     fontSize: 17,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
-    ...iron({ ...ironFont.bold, fontSize: 28, lineHeight: 30 })
+    ...iron({ ...hybridWeight.bold, fontSize: 28, lineHeight: 30 })
   },
   calendarGrid: {
     flexDirection: "row",
@@ -662,7 +665,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.sm,
     paddingLeft: spacing.md,
     paddingRight: spacing.xs,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surface
@@ -689,7 +692,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     ...fastTouchStyle
   },
   chipActive: {
-    backgroundColor: ironOr(palette.ink, palette.action)
+    backgroundColor: palette.action
   },
   chipText: {
     color: palette.ink,
@@ -697,7 +700,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     fontWeight: "700"
   },
   chipTextActive: {
-    color: ironOr(palette.background, palette.onAction)
+    color: palette.onAction
   },
   exerciseList: {
     gap: 0,
@@ -783,7 +786,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surface,
-    borderRadius: isIron ? ironMetrics.radius : 10,
+    borderRadius: isIron ? hybridMetrics.radius : 10,
     paddingHorizontal: spacing.md,
     color: palette.ink,
     fontSize: 16,
@@ -797,7 +800,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     width: 72,
     minHeight: 40,
     flexShrink: 0,
-    borderRadius: isIron ? ironMetrics.radius : 10,
+    borderRadius: isIron ? hybridMetrics.radius : 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.surfaceAlt,
@@ -823,7 +826,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     width: 40,
     height: 40,
     flexShrink: 0,
-    borderRadius: isIron ? ironMetrics.radius : 10,
+    borderRadius: isIron ? hybridMetrics.radius : 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: palette.surfaceAlt,
@@ -831,7 +834,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   secondaryButton: {
     minHeight: 44,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surfaceAlt,
@@ -848,7 +851,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   primaryButton: {
     minHeight: 48,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",

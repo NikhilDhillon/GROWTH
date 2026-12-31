@@ -18,6 +18,7 @@ import { ExerciseLoadType, getExerciseLoadType, isBodyweightLoadType, isMachineL
 import { preferredMachineProfile, profileAppliesToExercise } from "@/constants/machineProfiles";
 import { WorkoutValidationError } from "@/database/workoutWrite";
 import { isCalendarDate } from "@/domain/calendar";
+import { HybridQuickLog } from "@/screens/Workout/HybridQuickLog";
 import { getBodyweightEstimateForDate, getClosestBodyweightForDate } from "@/services/body/bodyWeightService";
 import { bodyweightLookupMessage } from "@/services/workouts/recordingContext";
 import { calculateSessionPerformance, findStrengthReference, performanceHistoryForContext } from "@/services/strength/strengthService";
@@ -27,7 +28,7 @@ import { createRequestId } from "@/utils/requestId";
 import { confirmDeletion } from "@/utils/deletion";
 import { sameStoredJson } from "@/database/workoutWrite";
 import { todayIso } from "@/utils/date";
-import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
+import { hybridMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { fastTouchStyle, pressableFeedback, touchHitSlop } from "@/utils/touch";
@@ -55,7 +56,7 @@ export function WorkoutScreen() {
   const currentUser = useFitnessStore((state) => state.currentUser);
   const exercises = allExercises;
   const route = useRoute<{ key: string; name: string; params?: { exerciseId?: number } }>();
-  const navigation = useNavigation<{ setParams: (params: { exerciseId?: number }) => void; navigate: (route: "Record", params: { logged?: string }) => void }>();
+  const navigation = useNavigation<{ setParams: (params: { exerciseId?: number }) => void; navigate: (route: "Record" | "Logs" | "Home", params?: { logged?: string }) => void; goBack: () => void; canGoBack: () => boolean }>();
   /** Entries opened from Record return there once saved, so a routine log is two taps. */
   const returnToRecordRef = useRef(false);
   const requestedExerciseId = route.params?.exerciseId;
@@ -80,6 +81,7 @@ export function WorkoutScreen() {
   const [changingExercise, setChangingExercise] = useState(false);
   /** Exercise opened from Record whose last sets should be filled in once it is selected. */
   const [repeatExerciseId, setRepeatExerciseId] = useState<number | null>(null);
+  const [openedForExercise] = useState(requestedExerciseId !== undefined);
   const selectionRef = useRef(false);
   const savingRef = useRef(false);
   const committedRef = useRef(false);
@@ -117,9 +119,10 @@ export function WorkoutScreen() {
     selectionRef.current = true;
     setChangingExercise(true);
     try {
-      const hasInput = previous.sets.some((set) => set.reps.trim() || set.weight.trim() || set.isWarmup)
+      // Phones carry over last time's warm-up marks and have no plate calculator here: only typing counts.
+      const hasInput = isIron ? hasTypedEntry(previous) : previous.sets.some((set) => set.reps.trim() || set.weight.trim() || set.isWarmup)
         || previous.notes.trim() || previous.barWeight !== defaults.barWeight || Object.values(previous.plateCounts).some((count) => count > 0);
-      if (hasInput && !await confirmDeletion({ title: "Replace entered workout?", message: "Changing the exercise discards this draft's entered sets, notes and calculator input. Replace this input?", confirmLabel: "Replace input" })) return;
+      if (hasInput && !await confirmDeletion(isIron ? { title: "Discard these sets?", message: "Changing the exercise clears what you've entered.", confirmLabel: "Change exercise" } : { title: "Replace entered workout?", message: "Changing the exercise discards this draft's entered sets, notes and calculator input. Replace this input?", confirmLabel: "Replace input" })) return;
       if (useFitnessStore.getState().currentUser?.id !== accountId || !sameStoredJson(draftRef.current, previous)) throw new Error("The account or workout input changed. Review it before switching exercises.");
       const next = { ...previous, exerciseId: nextId, selectedMuscle: nextMuscle, seededHistoryKey: null,
         sets: [emptySet(), emptySet(), emptySet()], notes: "", barWeight: defaults.barWeight,
@@ -300,6 +303,16 @@ export function WorkoutScreen() {
     editDraft(() => setDraftSets(previousSets.map((set) => ({ reps: String(set.reps), weight: formatWeightInput(set.weight, unitSystem), isWarmup: Boolean(set.is_warmup) }))));
   }
 
+  if (isIron) return <HybridQuickLog ready={ready} locked={locked} pending={pendingSave} saveState={workoutSaveState} recoveryFailed={Boolean(recovery.recoveryError)} error={workoutError ? plainError(workoutError) : null}
+    exercises={exercises} exercise={selectedExercise} opensPicker={!openedForExercise && !pendingSave && !hasTypedEntry(draft)} loadType={selectedLoadType} unit={unitSystem} date={workoutDate} sets={draftSets} notes={notes}
+    previous={previousSets.map((set) => ({ weight: formatWeightInput(set.weight, unitSystem), reps: String(set.reps) }))} previousDate={sessions.find((session) => session.id === previousSets[0]?.session_id)?.workout_date ?? null}
+    machines={machineProfiles} machineId={selectedMachineProfileId} lastMachineLoad={lastMachineLoad}
+    onPick={(id) => { const exercise = useFitnessStore.getState().exercises.find((item) => item.id === id); if (exercise) void selectExercise(id, exercise.primary_muscle); }}
+    onCreate={createCustomExercise} onDate={(value) => editDraft(() => setWorkoutDate(value))} onSets={(value) => editDraft(() => setDraftSets(value))} onRepeat={duplicatePrevious} onNotes={(value) => editDraft(() => setNotes(value))}
+    onMachine={(id) => editDraft(() => setSelectedMachineProfileId(id))} onSaveMachine={saveMachineProfile} onDeleteMachine={deleteMachineProfile} onSave={() => void (committedRef.current && pendingSave ? cleanupAcknowledgedDraft() : handleSave())}
+    onReload={() => void recovery.reloadDraft().catch((error) => setWorkoutError(error.message))} onAnother={() => { committedRef.current = false; setWorkoutSaveState("idle"); setWorkoutError(null); }}
+    onHistory={() => navigation.navigate("Logs")} onDone={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home")} />;
+
   return (
     <Screen>
 
@@ -400,6 +413,16 @@ export function WorkoutScreen() {
 
 }
 
+const hasTypedEntry = (draft: QuickWorkoutDraft) => Boolean(draft.notes.trim()) || draft.sets.some((set) => set.reps.trim() || set.weight.trim());
+
+/** Save errors on phones, without the internals. */
+function plainError(message: string) {
+  if (/^Workout saved\./.test(message)) return "Your sets are saved, but this form couldn't be cleared. Try again.";
+  if (/save is pending/i.test(message)) return "Finish saving these sets before you change them.";
+  if (/account/i.test(message) && /changed/i.test(message)) return "You switched accounts. Go back to the first one to finish this entry.";
+  return message;
+}
+
 function loadInstruction(loadType: ExerciseLoadType, bodyWeight: number | undefined, bodyWeightUnit: "lb" | "kg") {
   const basis = bodyWeight ? `Body weight ${formatBodyWeight(bodyWeight, bodyWeightUnit)} is included in feedback.` : "Record recent bodyweight to calculate feedback. Sets can still be saved.";
   if (loadType === "bodyweight_plus_load") return `Enter added weight only; use 0 for bodyweight reps. ${basis}`;
@@ -431,22 +454,22 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   exerciseButton: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     paddingVertical: 10,
     paddingHorizontal: 12,
     backgroundColor: palette.surface,
     ...fastTouchStyle
   },
   exerciseButtonActive: {
-    backgroundColor: ironOr(palette.ink, palette.action),
-    borderColor: ironOr(palette.ink, palette.action)
+    backgroundColor: palette.action,
+    borderColor: palette.action
   },
   exerciseText: {
     color: palette.ink,
     fontWeight: "800"
   },
   exerciseTextActive: {
-    color: ironOr(palette.background, palette.onAction)
+    color: palette.onAction
   },
   rowBetween: {
     flexDirection: "row",
@@ -456,7 +479,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.md,
     minWidth: 0
   },
-  performanceSummary: { gap: spacing.xs, backgroundColor: palette.surfaceAlt, borderRadius: isIron ? ironMetrics.radius : 8, padding: spacing.md },
+  performanceSummary: { gap: spacing.xs, backgroundColor: palette.surfaceAlt, borderRadius: isIron ? hybridMetrics.radius : 8, padding: spacing.md },
   performanceValues: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   reuseButton: { minHeight: 38, paddingHorizontal: spacing.md, borderRadius: 999, backgroundColor: palette.surfaceAlt,
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs },
@@ -479,7 +502,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surface,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     paddingHorizontal: spacing.md,
     color: palette.ink,
     fontSize: 16,
@@ -492,7 +515,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   kindButton: {
     minHeight: 40,
     flexShrink: 0,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     justifyContent: "center",
@@ -516,7 +539,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   barCalculator: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     padding: spacing.md,
     gap: spacing.sm,
     backgroundColor: palette.surfaceAlt
@@ -526,7 +549,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     justifyContent: "center",
     backgroundColor: palette.surface,
     ...fastTouchStyle
@@ -583,7 +606,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minWidth: 94,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     padding: spacing.xs,
     gap: spacing.xs,
     alignItems: "center",
@@ -634,7 +657,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     width: 42,
     height: 42,
     flexShrink: 0,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -648,7 +671,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   secondaryButton: {
     minHeight: 44,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     borderWidth: 1,
     borderColor: palette.border,
     alignItems: "center",
@@ -664,7 +687,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   primaryButton: {
     minHeight: 48,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     backgroundColor: palette.action,
     alignItems: "center",
     justifyContent: "center",

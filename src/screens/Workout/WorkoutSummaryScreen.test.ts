@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ current: {} as Record<string, any>, params: {} as Record<string, any> }));
 vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(),
   useMemo: (factory: () => unknown) => factory(), useEffect: () => undefined,
-  useRef: (current: unknown) => ({ current })
+  useRef: (current: unknown) => ({ current }),
+  useState: (initial: unknown) => [typeof initial === "function" ? initial() : initial, () => undefined]
 }));
 vi.mock("react-native", () => ({ useColorScheme: () => "light",
   View: "View", Pressable: "Pressable", Platform: { OS: "web", select: (values: any) => values.web },
@@ -18,6 +19,11 @@ vi.mock("@/components/Button", () => ({ Button: "Button" }));
 vi.mock("@/components/ironMotion", () => ({ useCountUp: (_from: number, to: number) => to }));
 vi.mock("@/utils/haptics", () => ({ newBestHaptic() {}, successHaptic() {} }));
 vi.mock("@/components/Screen", () => ({ Screen: "Screen" }));
+vi.mock("@/components/PlateGlyph", () => ({ PlateGlyph: "PlateGlyph" }));
+vi.mock("@/screens/Logs/EntrySheet", () => ({ EntrySheet: "EntrySheet" }));
+vi.mock("@/components/GroupedList", () => ({ GroupedList: "GroupedList", ListRow: "ListRow", SectionFooter: "SectionFooter", SectionHeader: "SectionHeader" }));
+vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: "SafeAreaView" }));
+vi.mock("@/navigation/useOpenRoute", () => ({ useOpenRoute: () => () => undefined }));
 vi.mock("@/components/DetailsDisclosure", () => ({ DetailsDisclosure: ({ children }: any) => React.createElement("View", null, children) }));
 vi.mock("@/components/Text", () => ({ Body: "Body", Label: "Label", SectionTitle: "SectionTitle", Title: "Title" }));
 vi.mock("@/store/useFitnessStore", () => ({ useFitnessStore: (selector: (current: any) => unknown) => selector(state.current) }));

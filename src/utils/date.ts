@@ -33,36 +33,47 @@ export function isoToDate(value: string) {
   return result;
 }
 
+/** A day for the system date picker, held at midday so an hour's difference can't show the day before. */
+export function midday(value: string) {
+  const date = isoToDate(value);
+  date.setHours(12);
+  return date;
+}
+
 export function daysAgoIso(days: number) {
   return addCalendarDays(todayIso(), -days);
 }
 
+/**
+ * A calendar day in words. Formatted from midday UTC, in UTC: on iOS the JavaScript engine and the
+ * system formatter can disagree by an hour about past offsets, which turned local midnight into the day before.
+ */
+export function formatDay(value: string, options: Intl.DateTimeFormatOptions) {
+  return new Date(`${value}T12:00:00Z`).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
+}
+
 export function formatShortDate(value: string) {
   if (!isCalendarDate(value)) return "Date unresolved";
-  const date = isoToDate(value);
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return formatDay(value, { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** "Oct 8" in the current year, "Oct 8, 2025" otherwise — for tight rows and chart labels. */
 export function formatCompactDate(value: string) {
   if (!isCalendarDate(value)) return "Date unresolved";
-  const date = isoToDate(value);
   const sameYear = value.slice(0, 4) === todayIso().slice(0, 4);
-  return date.toLocaleDateString(undefined, sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+  return formatDay(value, sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** "Saturday, Oct 10" — a workout's heading in history. */
 export function formatWeekdayDate(value: string) {
   if (!isCalendarDate(value)) return "Date unresolved";
-  const date = isoToDate(value);
   const sameYear = value.slice(0, 4) === todayIso().slice(0, 4);
-  return date.toLocaleDateString(undefined, sameYear ? { weekday: "long", month: "short", day: "numeric" } : { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  return formatDay(value, sameYear ? { weekday: "long", month: "short", day: "numeric" } : { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }
 
 /** "Thu, Oct 8" — compact row heading that still carries the weekday. */
 export function formatWeekdayShort(value: string) {
   if (!isCalendarDate(value)) return "Date unresolved";
-  const date = isoToDate(value);
   const sameYear = value.slice(0, 4) === todayIso().slice(0, 4);
-  return date.toLocaleDateString(undefined, sameYear ? { weekday: "short", month: "short", day: "numeric" } : { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  return formatDay(value, sameYear ? { weekday: "short", month: "short", day: "numeric" } : { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }

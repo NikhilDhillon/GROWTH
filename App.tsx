@@ -5,35 +5,43 @@ import { Analytics } from "@vercel/analytics/react";
 import { DefaultTheme, CommonActions, NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { StatusBar } from "expo-status-bar";
-import { BarChart3, Dumbbell, Home, ListChecks, Plus, Settings, Users } from "lucide-react-native";
+import { BarChart3, CalendarDays, ChevronLeft, Dumbbell, Home, House, ListChecks, Plus, Settings, TrendingUp, Users, X } from "lucide-react-native";
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/Avatar";
+import { applyColorScheme, storedColorScheme } from "@/utils/colorScheme";
 import { LogoMark } from "@/components/LogoMark";
 import { BottomSheet } from "@/components/BottomSheet";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironFont, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
+import { showExactWeights } from "@/utils/units";
+import { iron, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
 import { WorkoutStrip } from "@/components/WorkoutStrip";
 import { spacing, type ThemePalette } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 import { useFitnessStore } from "@/store/useFitnessStore";
+import { useNutritionStore } from "@/store/useNutritionStore";
+import { useMachinePhotoStore } from "@/store/useMachinePhotoStore";
 import { HomeScreen } from "@/screens/Home/HomeScreen";
 import { RecordScreen } from "@/screens/Record/RecordScreen";
 import { WorkoutScreen } from "@/screens/Workout/WorkoutScreen";
 import { ExerciseScreen } from "@/screens/Exercise/ExerciseScreen";
 import { BodyweightScreen } from "@/screens/Bodyweight/BodyweightScreen";
 import { BodyCheckInScreen } from "@/screens/BodyCheckIn/BodyCheckInScreen";
-import { ProgressScreen } from "@/screens/Progress/ProgressScreen";
+import { NutritionScreen } from "@/screens/Nutrition/NutritionScreen";
+import { ProgressDetailScreen, ProgressScreen } from "@/screens/Progress/ProgressScreen";
+import { RecordsScreen } from "@/screens/Progress/RecordsScreen";
 import { SettingsScreen } from "@/screens/Settings/SettingsScreen";
+import { SettingsDetailScreen } from "@/screens/Settings/HybridSettings";
 import { GuidedWorkoutSettingsScreen } from "@/screens/Settings/GuidedWorkoutSettingsScreen";
 import { AuthScreen } from "@/screens/Auth/AuthScreen";
 import { LogsScreen } from "@/screens/Logs/LogsScreen";
 import { SocialScreen } from "@/screens/Social/SocialScreen";
 import { FlowWorkoutScreen, GuidedWorkoutScreen } from "@/screens/Workout/GuidedWorkoutScreen";
 import { WorkoutSummaryScreen } from "@/screens/Workout/WorkoutSummaryScreen";
+import { phoneTitle } from "@/navigation/phoneTitles";
 import { appLinking, navigationSection, routesWithoutOtherWorkouts, routeTitles, workoutRoute, withoutReorder } from "@/navigation/appNavigation";
 import { defaultFlowMode } from "@/constants/defaultFlowMode";
 import { endWorkoutActivity } from "@/services/workouts/workoutActivity";
@@ -46,6 +54,18 @@ type Destination = { key: string; name: AppRouteName; label: string; Icon: NavIc
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
+// Nutrition data follows the signed-in account synchronously, before any screen renders for it,
+// so a late response for the previous account is discarded and logout clears it.
+useNutritionStore.getState().bindAccount(useFitnessStore.getState().currentUser?.id);
+useMachinePhotoStore.getState().bindAccount(useFitnessStore.getState().currentUser?.id);
+// Phones: a Light or Dark choice from Settings overrides the system appearance from launch.
+if (isIron) applyColorScheme(storedColorScheme());
+if (isIron) showExactWeights();
+useFitnessStore.subscribe((state) => {
+  useNutritionStore.getState().bindAccount(state.currentUser?.id);
+  // Logging out or switching accounts drops cached photo URLs and the photo list.
+  useMachinePhotoStore.getState().bindAccount(state.currentUser?.id);
+});
 
 const appRoutes: Array<{ name: AppRouteName; component: ComponentType }> = [
   { name: "Home", component: HomeScreen },
@@ -53,6 +73,7 @@ const appRoutes: Array<{ name: AppRouteName; component: ComponentType }> = [
   { name: "Log", component: WorkoutScreen },
   { name: "Exercises", component: ExerciseScreen },
   { name: "Bodyweight", component: BodyweightScreen },
+  { name: "Nutrition", component: NutritionScreen },
   { name: "Progress", component: ProgressScreen },
   { name: "Social", component: SocialScreen },
   { name: "Logs", component: LogsScreen },
@@ -69,25 +90,22 @@ const moreRoutes: Destination[] = [
   { key: "Social", name: "Social", label: "Social", Icon: Users },
   { key: "Settings", name: "Settings", label: "Settings", Icon: Settings },
 ];
-// The phone apps' tabs are TRAIN · LIFTS · LOG · CREW. Record's weigh-in lives on TRAIN and its quick
-// log in the start sheet; the Record route itself stays for deep links. Web keeps the tabs above.
+// The phone apps' tabs are Today · History · Progress · Friends. Profile sits behind the avatar at the
+// top right, so phones have no More menu. Record's weigh-in lives on Today (Body check-in) and its
+// quick log in the Start sheet; the Record route itself stays for web and deep links. Web keeps the tabs above.
 const ironTabs: Destination[] = [
-  { key: "Home", name: "Home", label: "Train", Icon: Home },
-  { key: "Progress", name: "Progress", label: "Lifts", Icon: BarChart3 },
-  { key: "Logs", name: "Logs", label: "Log", Icon: ListChecks },
-  { key: "Social", name: "Social", label: "Crew", Icon: Users }
-];
-const ironMoreRoutes: Destination[] = [
-  { key: "Exercises", name: "Exercises", label: "Exercises", Icon: Dumbbell },
-  { key: "Settings", name: "Settings", label: "Settings", Icon: Settings }
+  { key: "Home", name: "Home", label: "Today", Icon: House },
+  { key: "Logs", name: "Logs", label: "History", Icon: CalendarDays },
+  { key: "Progress", name: "Progress", label: "Progress", Icon: TrendingUp },
+  { key: "Social", name: "Social", label: "Friends", Icon: Users }
 ];
 const tabRoutes = isIron ? ironTabs : primaryRoutes;
-const menuRoutes = isIron ? ironMoreRoutes : moreRoutes;
+const profileDestination: Destination = { key: "Settings", name: "Settings", label: "Profile", Icon: Settings };
 
-/** Which phone tab a screen belongs to. */
-function ironSection(route: AppRouteName): AppRouteName | null {
-  if (["Home", "Record", "Log", "ActiveWorkout", "FlowWorkout", "BodyCheckIn"].includes(route)) return "Home";
-  if (["Progress", "Bodyweight"].includes(route)) return "Progress";
+/** Which phone tab a screen belongs to. Profile (Settings) belongs to none. */
+export function ironSection(route: AppRouteName): AppRouteName | null {
+  if (["Home", "Record", "Log", "ActiveWorkout", "FlowWorkout", "BodyCheckIn", "Nutrition"].includes(route)) return "Home";
+  if (["Progress", "ProgressDetail", "Records", "Bodyweight", "Exercises"].includes(route)) return "Progress";
   if (["Logs", "WorkoutSummary"].includes(route)) return "Logs";
   if (route === "Social") return "Social";
   return null;
@@ -247,8 +265,10 @@ export default function App() {
                   (
                     <AppHeader
                       currentRouteName={route.name}
+                      params={route.params}
                       currentUserName={displayName(currentUser.name, currentUser.email)}
-                      onOpenMenu={() => setAccountMenuOpen(true)}
+                      onOpenMenu={() => isIron ? navigateApp(profileDestination) : setAccountMenuOpen(true)}
+                      onBack={() => navigationRef.isReady() && navigationRef.canGoBack() ? navigationRef.goBack() : navigateApp(ironTabs[0])}
                     />
                   )
               })}
@@ -257,21 +277,25 @@ export default function App() {
                 <Stack.Screen key={route.name} name={route.name} component={route.component} getId={() => route.name} options={ironTabOptions(route.name)} />
               ))}
               <Stack.Screen name="GuidedWorkoutSettings" component={GuidedWorkoutSettingsScreen} getId={() => "GuidedWorkoutSettings"} />
+              {isIron ? <Stack.Screen name="SettingsDetail" component={SettingsDetailScreen} getId={({ params }) => params?.section ?? "SettingsDetail"} /> : null}
               <Stack.Screen name="BodyCheckIn" component={BodyCheckInScreen} getId={() => "BodyCheckIn"} />
+              <Stack.Screen name="ProgressDetail" component={ProgressDetailScreen} getId={({ params }) => `${params?.tab ?? "strength"}-${params?.exerciseId ?? ""}`} />
+              <Stack.Screen name="Records" component={RecordsScreen} getId={() => "Records"} />
               <Stack.Screen name="ActiveWorkout" component={GuidedWorkoutScreen} getId={() => "ActiveWorkout"} />
-              <Stack.Screen name="FlowWorkout" component={FlowWorkoutScreen} getId={() => "FlowWorkout"} options={{ headerShown: false, animation: "fade" }} />
-              <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} getId={({ params }) => params?.workoutId} />
+              <Stack.Screen name="FlowWorkout" component={FlowWorkoutScreen} getId={() => "FlowWorkout"} options={{ headerShown: false, animation: isIron ? "slide_from_bottom" : "fade", gestureDirection: "vertical" }} />
+              <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} getId={({ params }) => params?.workoutId}
+                // Phones: Finish presents the completion sheet; from History it is a pushed page.
+                options={({ route }) => isIron && route.params?.complete ? { presentation: "modal", headerShown: false, gestureEnabled: false } : {}} />
             </Stack.Navigator>
-            {isIron && !focused && !workoutScreens.includes(activeRouteName) ? <WorkoutStrip onOpen={() => {
+{!isLaptopWeb && !focused ? <MobileNavigation activeRouteName={activeRouteName} onNavigate={navigateApp} accessory={isIron && !workoutScreens.includes(activeRouteName) ? <WorkoutStrip onOpen={() => {
               const workout = useFitnessStore.getState();
-              const to = workoutRoute(workout.guidedWorkoutPreferences?.flowMode ?? defaultFlowMode);
+              const to = workoutRoute(workout.guidedWorkoutPreferences?.flowMode ?? defaultFlowMode, isIron);
               if (navigationRef.isReady()) navigationRef.dispatch((state) => {
                 const routes = routesWithoutOtherWorkouts(state.routes, to, `${to}-${Date.now().toString(36)}`);
                 return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
               });
-            }} /> : null}
-            {!isLaptopWeb && !focused ? <MobileNavigation activeRouteName={activeRouteName} onNavigate={navigateApp} /> : null}
-            {currentUser ? <AccountMenu visible={accountMenuOpen} name={displayName(currentUser.name, currentUser.email)} email={currentUser.email} onClose={() => setAccountMenuOpen(false)} onNavigate={navigateApp} /> : null}
+            }} /> : null} /> : null}
+            {currentUser && !isIron ? <AccountMenu visible={accountMenuOpen} name={displayName(currentUser.name, currentUser.email)} email={currentUser.email} onClose={() => setAccountMenuOpen(false)} onNavigate={navigateApp} /> : null}
           </View>
         ) : (
           <AuthScreen />
@@ -300,12 +324,12 @@ function isAppRouteName(value: unknown): value is AppRouteName {
   return typeof value === "string" && value in routeTitles;
 }
 
-/** Data errors and one-off notices: under the header on phones, above the app on web. */
+/** Data errors and one-off notices above the app on web and in Classic. */
 function noticeBanner(palette: ThemePalette, notice: { dataError: string | null; operationNotice: string | null; dataLoading: boolean; hydrate: () => unknown }) {
   const { dataError, operationNotice, dataLoading, hydrate } = notice;
   return (
     <View style={{ backgroundColor: palette.surface, borderBottomWidth: 1, borderColor: palette.border, padding: spacing.md, gap: spacing.sm }}>
-      <Text accessibilityRole="alert" style={{ color: palette.ink, ...iron(ironType.detail) }}>
+      <Text accessibilityRole="alert" style={{ color: palette.ink, ...iron(hybridType.footnote) }}>
         {dataError ? `Could not refresh data. Your saved records are preserved. ${dataError}` : operationNotice}
       </Text>
       {dataError ? (
@@ -317,45 +341,140 @@ function noticeBanner(palette: ThemePalette, notice: { dataError: string | null;
   );
 }
 
-function AppHeader({ currentRouteName, currentUserName, onOpenMenu }: {
+/**
+ * The phones' version of the banner: a card you can put away. A failed refresh stays until it
+ * works; a one-off notice goes when it is dismissed.
+ */
+function NoticeCard({ dataError, operationNotice, dataLoading, hydrate }: { dataError: string | null; operationNotice: string | null; dataLoading: boolean; hydrate: () => unknown }) {
+  const { palette, styles } = useStyles();
+  return (
+    <View style={styles.notice}>
+      <View style={styles.noticeCopy}>
+        <Text accessibilityRole="alert" style={styles.noticeText}>
+          {dataError ? "Couldn't refresh. Everything you saved on this phone is still here." : operationNotice}
+        </Text>
+        {dataError ? <Text style={styles.noticeDetail}>{dataError}</Text> : null}
+        {dataError ? (
+          <Pressable accessibilityRole="button" disabled={dataLoading} hitSlop={touchHitSlop} onPress={() => void hydrate()} style={pressableFeedback(styles.noticeAction)}>
+            <Text style={styles.noticeActionText}>{dataLoading ? "Trying again…" : "Try again"}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {!dataError ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss message" onPress={() => useFitnessStore.setState({ operationNotice: null })} style={pressableFeedback(styles.noticeClose)}>
+          <X size={18} color={palette.muted} strokeWidth={2.4} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function AppHeader({ currentRouteName, params, currentUserName, onOpenMenu, onBack }: {
   currentRouteName: CurrentRouteName;
+  params?: object;
   currentUserName: string;
   onOpenMenu: () => void;
+  onBack: () => void;
 }) {
   const { palette, styles } = useStyles();
   const dataError = useFitnessStore((state) => state.dataError);
   const operationNotice = useFitnessStore((state) => state.operationNotice);
   const dataLoading = useFitnessStore((state) => state.dataLoading);
   const hydrate = useFitnessStore((state) => state.hydrate);
+  const exercises = useFitnessStore((state) => isIron ? state.exercises : null);
+  if (isIron) {
+    // Tabs get a native large title with the avatar (Profile) at the right; Today also carries the
+    // date above it. Every other page is pushed: a back chevron and a centred title.
+    const tabRoot = ironTabs.some((tab) => tab.name === currentRouteName);
+    const title = phoneTitle(currentRouteName, params, (id) => exercises?.find((exercise) => exercise.id === id)?.name);
+    return (
+      <SafeAreaView style={styles.headerSafe} edges={["top", "left", "right"]}>
+        {tabRoot ? (
+          <View style={styles.largeHeader}>
+            <View style={styles.largeHeaderText}>
+              {currentRouteName === "Home" ? <Text style={styles.headerOverline}>{new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }).toUpperCase()}</Text> : null}
+              <Text accessibilityRole="header" style={styles.largeTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{title}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Profile, ${currentUserName}`} hitSlop={touchHitSlop} onPress={onOpenMenu} style={pressableFeedback(styles.accountButton)}>
+              <Avatar name={currentUserName} size={36} />
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.pushedHeader}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={touchHitSlop} onPress={onBack} style={pressableFeedback(styles.backButton)}>
+              <ChevronLeft size={26} color={palette.accent} strokeWidth={2.4} />
+            </Pressable>
+            <Text accessibilityRole="header" style={styles.pushedTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{title}</Text>
+            <View style={styles.backButton} />
+          </View>
+        )}
+        {dataError || operationNotice ? <NoticeCard dataError={dataError} operationNotice={operationNotice} dataLoading={dataLoading} hydrate={hydrate} /> : null}
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView style={styles.headerSafe} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle} numberOfLines={1}>{isIron ? ironTitles[currentRouteName] ?? routeTitles[currentRouteName] : routeTitles[currentRouteName]}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{routeTitles[currentRouteName]}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={`Account menu for ${currentUserName}`} hitSlop={touchHitSlop} onPress={onOpenMenu} style={pressableFeedback(styles.accountButton)}>
           <Avatar name={currentUserName} />
         </Pressable>
       </View>
-      {isIron && (dataError || operationNotice) ? noticeBanner(palette, { dataError, operationNotice, dataLoading, hydrate }) : null}
     </SafeAreaView>
   );
 }
 
-function MobileNavigation({ activeRouteName, onNavigate }: {
+function MobileNavigation({ activeRouteName, onNavigate, accessory }: {
   activeRouteName: CurrentRouteName;
   onNavigate: (destination: Destination) => void;
+  /** Phones: the running workout's accessory, riding above the tab bar. */
+  accessory?: ReactNode;
 }) {
   const { palette, styles } = useStyles();
-  const section = isIron ? ironSection(activeRouteName) : navigationSection(activeRouteName);
+  if (isIron) return <TabBar activeRouteName={activeRouteName} onNavigate={onNavigate} accessory={accessory} />;
+  const section = navigationSection(activeRouteName);
   return <SafeAreaView style={styles.bottomSafe} edges={["bottom", "left", "right"]}>
     <View style={styles.bottomBar}>
       {tabRoutes.map((route) => {
         const selected = section === route.name;
         const Icon = route.Icon;
-        const tint = selected ? isIron ? palette.accent : palette.ink : palette.muted;
-        return <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={route.label} accessibilityState={{ selected }} onPress={() => onNavigate(route)} style={pressableFeedback([styles.bottomItem, selected && styles.bottomItemActive])}>{isIron ? <Icon size={22} color={tint} strokeWidth={2.2} /> : <Icon size={22} color={tint} />}<Text style={[styles.bottomLabel, selected && styles.menuItemTextActive, selected && isIron && { color: palette.accent }]}>{route.label}</Text></Pressable>;
+        const tint = selected ? palette.ink : palette.muted;
+        return <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={route.label} accessibilityState={{ selected }} onPress={() => onNavigate(route)} style={pressableFeedback([styles.bottomItem, selected && styles.bottomItemActive])}><Icon size={22} color={tint} /><Text style={[styles.bottomLabel, selected && styles.menuItemTextActive]}>{route.label}</Text></Pressable>;
       })}
     </View>
   </SafeAreaView>;
+}
+
+/**
+ * The phones' tab bar: a solid pill floating 16 pt from the sides. The page ends behind its lower
+ * half, so nothing shows through or under it. The selected tab gets an accent icon and label on an
+ * accent-soft pill.
+ */
+function TabBar({ activeRouteName, onNavigate, accessory }: { activeRouteName: CurrentRouteName; onNavigate: (destination: Destination) => void; accessory?: ReactNode }) {
+  const { palette, styles } = useStyles();
+  const insets = useSafeAreaInsets();
+  const section = ironSection(activeRouteName);
+  // With a workout running the backing reaches up behind the strip, so the page never shows between the two.
+  const workoutRunning = useFitnessStore((state) => Boolean(state.activeWorkout)) && Boolean(accessory);
+  return (
+    <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom - 8, 0) + spacing.sm }]}>
+      <View style={[styles.tabBarFloor, workoutRunning ? { top: 0 } : { height: Math.max(insets.bottom - 8, 0) + spacing.sm + 30 }]} />
+      {accessory}
+      <View accessibilityRole="tablist" style={styles.tabBar}>
+        {ironTabs.map((route) => {
+          const selected = section === route.name;
+          const Icon = route.Icon;
+          const tint = selected ? palette.accent : palette.muted;
+          return (
+            <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={route.label} accessibilityState={{ selected }} onPress={() => onNavigate(route)} style={pressableFeedback([styles.tabItem, selected && styles.tabItemActive])}>
+              <Icon size={22} color={tint} strokeWidth={selected ? 2.4 : 2} />
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.tabLabel, { color: tint }]}>{route.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
 }
 
 function DestinationButton({ destination, selected = false, onNavigate }: { destination: Destination; selected?: boolean; onNavigate: (destination: Destination) => void }) {
@@ -374,23 +493,25 @@ function AccountMenu({ visible, name, email, onClose, onNavigate }: { visible: b
         <Text numberOfLines={1} style={styles.accountName}>{name}</Text>
         {email && email !== name ? <Text numberOfLines={1} style={styles.accountEmail}>{email}</Text> : null}
       </View>
-      {menuRoutes.map((destination) => <DestinationButton key={destination.key} destination={destination} onNavigate={onNavigate} />)}
+      {moreRoutes.map((destination) => <DestinationButton key={destination.key} destination={destination} onNavigate={onNavigate} />)}
     </View>
   </Modal>;
 }
 
-/** The phone apps name their tabs differently; other screens keep their titles. */
-const ironTitles: Partial<Record<AppRouteName, string>> = { Home: "Train", Progress: "Lifts", Logs: "Log", Social: "Crew", Record: "Weigh in" };
 
-/** Iron never shows a centred spinner: grey bars where the first screen will draw. */
+/** The phones never show a centred spinner: skeleton rows where the first screen will draw. */
 function LaunchSkeleton() {
   const { styles } = useStyles();
   return <SafeAreaView style={styles.skeleton} edges={["top", "left", "right", "bottom"]} accessibilityLabel="Loading your training" accessibilityRole="progressbar">
-    <View style={[styles.skeletonBar, { width: "40%", height: 14 }]} />
-    <View style={[styles.skeletonBar, { width: "70%", height: 40 }]} />
-    <View style={[styles.skeletonBar, { height: 76 }]} />
-    <View style={[styles.skeletonBar, { height: 60 }]} />
-    <View style={styles.skeletonGrid}>{[0, 1, 2, 3].map((index) => <View key={index} style={[styles.skeletonBar, styles.skeletonTile]} />)}</View>
+    <View style={[styles.skeletonBar, { width: "36%", height: 14 }]} />
+    <View style={[styles.skeletonBar, { width: "52%", height: 34 }]} />
+    <View style={styles.skeletonCard}>
+      <View style={[styles.skeletonBar, { width: "45%", height: 12 }]} />
+      <View style={[styles.skeletonBar, { width: "70%", height: 26 }]} />
+      <View style={[styles.skeletonBar, { height: 50, borderRadius: hybridMetrics.radius }]} />
+    </View>
+    <View style={styles.skeletonCard}>{[0, 1, 2].map((index) => <View key={index} style={[styles.skeletonBar, { height: 18 }]} />)}</View>
+    <Text style={styles.skeletonCaption}>Loading your training…</Text>
   </SafeAreaView>;
 }
 
@@ -418,25 +539,49 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   },
   bottomSafe: { backgroundColor: palette.surface, borderTopWidth: 1, borderColor: palette.border, ...iron({ backgroundColor: palette.background }) },
   bottomBar: { flexDirection: "row", paddingHorizontal: spacing.xs, paddingVertical: spacing.xs, gap: 2, ...iron({ paddingVertical: 0 }) },
-  skeleton: { flex: 1, backgroundColor: palette.background, paddingHorizontal: ironMetrics.margin, paddingTop: spacing.xxl, gap: spacing.lg },
-  skeletonBar: { height: 20, borderRadius: 4, backgroundColor: palette.surfaceAlt },
-  skeletonGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
-  skeletonTile: { width: "47%", height: 96 },
-  accountButton: { borderRadius: 999 },
+  skeleton: { flex: 1, backgroundColor: palette.background, paddingHorizontal: hybridMetrics.margin, paddingTop: spacing.xxl, gap: spacing.lg },
+  skeletonBar: { height: 20, borderRadius: 6, backgroundColor: palette.surfaceAlt },
+  skeletonCard: { backgroundColor: palette.surface, borderRadius: hybridMetrics.radius, padding: spacing.lg, gap: spacing.md },
+  skeletonCaption: { color: palette.muted, ...hybridType.footnote, textAlign: "center" },
+  tabBarWrap: { position: "absolute", left: 0, right: 0, bottom: 0, gap: spacing.sm, paddingHorizontal: hybridMetrics.margin, pointerEvents: "box-none" },
+  tabBarFloor: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: palette.background },
+  notice: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, marginHorizontal: hybridMetrics.margin, marginTop: spacing.xs, marginBottom: spacing.sm, paddingLeft: spacing.lg, borderRadius: hybridMetrics.radius, backgroundColor: palette.surface },
+  noticeCopy: { flex: 1, minWidth: 0, gap: 2, paddingVertical: spacing.md, paddingRight: spacing.sm },
+  noticeText: { color: palette.ink, ...hybridType.callout },
+  noticeDetail: { color: palette.muted, ...hybridType.footnote },
+  noticeAction: { minHeight: 32, justifyContent: "center", alignSelf: "flex-start" },
+  noticeActionText: { color: palette.accent, ...hybridType.callout, fontWeight: "600" },
+  noticeClose: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  tabBar: {
+    flexDirection: "row", padding: 4, gap: 2, borderRadius: 32, backgroundColor: palette.tabBar,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border,
+    shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6
+  },
+  tabItem: { flex: 1, minHeight: 52, borderRadius: 28, alignItems: "center", justifyContent: "center", gap: 2 },
+  tabItemActive: { backgroundColor: palette.accentSoft },
+  tabLabel: { fontSize: 10, lineHeight: 13, fontWeight: "600" },
+  largeHeader: { flexDirection: "row", alignItems: "flex-end", gap: spacing.md, paddingHorizontal: hybridMetrics.margin, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  largeHeaderText: { flex: 1, minWidth: 0 },
+  headerOverline: { color: palette.muted, ...hybridType.footnote, fontWeight: "600" },
+  largeTitle: { color: palette.ink, ...hybridType.largeTitle },
+  pushedHeader: { minHeight: 44, flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.sm },
+  backButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  pushedTitle: { flex: 1, textAlign: "center", color: palette.ink, ...hybridType.headline },
+  accountButton: { borderRadius: 999, ...iron({ minWidth: 44, minHeight: 44, alignItems: "flex-end" as const, justifyContent: "center" as const }) },
   accountBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: palette.overlay },
-  accountMenu: { position: "absolute", right: spacing.md, width: 232, maxWidth: "90%", paddingBottom: spacing.xs, borderRadius: isIron ? ironMetrics.radius : 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, overflow: "hidden" },
+  accountMenu: { position: "absolute", right: spacing.md, width: 232, maxWidth: "90%", paddingBottom: spacing.xs, borderRadius: isIron ? hybridMetrics.radius : 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, overflow: "hidden" },
   accountWho: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: palette.border, marginBottom: spacing.xs, gap: 2 },
   accountName: { color: palette.ink, fontSize: 15, fontWeight: "700" },
   accountEmail: { color: palette.muted, fontSize: 12 },
   bottomItem: { flex: 1, minWidth: 44, minHeight: 56, borderRadius: 8, alignItems: "center", justifyContent: "center", gap: 4, ...iron({ borderRadius: 0 }) },
   bottomItemActive: { backgroundColor: palette.accentSoft, ...iron({ backgroundColor: "transparent" }) },
-  bottomLabel: { color: palette.muted, fontSize: 11, fontWeight: "800", ...iron({ ...ironType.label }) },
+  bottomLabel: { color: palette.muted, fontSize: 11, fontWeight: "800", ...iron({ ...hybridType.label }) },
   sidebarGroup: { color: palette.muted, fontSize: 12, fontWeight: "800", padding: spacing.md },
   headerSafe: {
     backgroundColor: palette.surface,
     borderBottomColor: palette.border,
     borderBottomWidth: 1,
-    ...iron({ backgroundColor: palette.background })
+    ...iron({ backgroundColor: palette.background, borderBottomWidth: 0 })
   },
   header: {
     minHeight: 58,
@@ -448,7 +593,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    ...iron({ minHeight: 52, paddingHorizontal: ironMetrics.margin })
+    ...iron({ minHeight: 52, paddingHorizontal: hybridMetrics.margin })
   },
   sidebarSafe: {
     position: "absolute",
@@ -489,7 +634,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     color: palette.ink,
     fontSize: 19,
     fontWeight: "900",
-    ...iron({ ...ironFont.heavy, fontSize: 20, letterSpacing: 2, textTransform: "uppercase" as const })
+    ...iron({ ...hybridType.headline })
   },
   menuItem: {
     minHeight: 52,

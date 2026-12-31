@@ -7,9 +7,10 @@ import { Panel } from "@/components/Panel";
 import { Screen } from "@/components/Screen";
 import { Body, Label, SectionTitle } from "@/components/Text";
 import { categoryForExercise, guidedCategoryLabels } from "@/constants/guidedWorkout";
+import { HybridTargetsScreen } from "@/screens/Settings/HybridTargets";
 import { useFitnessStore } from "@/store/useFitnessStore";
 import { GuidedExerciseCategory, GuidedWorkoutPreferences } from "@/types";
-import { ironMetrics, ironOr, isIron } from "@/utils/ironTheme";
+import { hybridMetrics, isIron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback } from "@/utils/touch";
@@ -17,7 +18,7 @@ import { pressableFeedback } from "@/utils/touch";
 const guidedCategories = Object.keys(guidedCategoryLabels) as GuidedExerciseCategory[];
 type NumericPreference = keyof Omit<GuidedWorkoutPreferences, "exerciseCategories">;
 
-export function GuidedWorkoutSettingsScreen() {
+function ClassicGuidedWorkoutSettingsScreen() {
   const { palette, styles } = useStyles();
   const navigation = useNavigation<{ navigate: (route: string) => void }>();
   const exercises = useFitnessStore((state) => state.exercises);
@@ -181,6 +182,8 @@ export function GuidedWorkoutSettingsScreen() {
   );
 }
 
+export const GuidedWorkoutSettingsScreen = isIron ? HybridTargetsScreen : ClassicGuidedWorkoutSettingsScreen;
+
 function PreferenceField({ label, value, onChange }: { label: string; value: number; onChange: (value: string) => void }) {
   const { palette, styles } = useStyles();
   return (
@@ -206,7 +209,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8
+    borderRadius: isIron ? hybridMetrics.radius : 8
   },
   preferenceGrid: {
     flexDirection: "row",
@@ -222,7 +225,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     minHeight: 44,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     backgroundColor: palette.surface,
     paddingHorizontal: spacing.sm,
     color: palette.ink,
@@ -239,20 +242,20 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     borderWidth: 1,
     borderColor: palette.border
   },
   categoryTabActive: {
-    backgroundColor: ironOr(palette.ink, palette.action),
-    borderColor: ironOr(palette.ink, palette.action)
+    backgroundColor: palette.action,
+    borderColor: palette.action
   },
   categoryTabText: {
     color: palette.ink,
     fontWeight: "800"
   },
   categoryTabTextActive: {
-    color: ironOr(palette.background, palette.onAction)
+    color: palette.onAction
   },
   categoryCount: {
     fontWeight: "900"
@@ -266,7 +269,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   addPanel: {
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     backgroundColor: palette.surfaceAlt,
     padding: spacing.sm,
     gap: spacing.sm
@@ -299,7 +302,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.xs,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 12,
+    borderRadius: isIron ? hybridMetrics.radius : 12,
     paddingHorizontal: spacing.sm,
     backgroundColor: palette.surfaceAlt
   },
@@ -318,7 +321,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     paddingHorizontal: spacing.sm
   },
   saveArea: {
@@ -330,7 +333,7 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
-    borderRadius: isIron ? ironMetrics.radius : 8,
+    borderRadius: isIron ? hybridMetrics.radius : 8,
     backgroundColor: palette.action
   },
   disabledButton: {

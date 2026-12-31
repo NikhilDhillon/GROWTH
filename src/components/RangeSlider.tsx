@@ -5,7 +5,7 @@ import { Body } from "@/components/Text";
 import { rangeStopAt } from "@/utils/chartRange";
 import { tickHaptic } from "@/utils/haptics";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironType } from "@/utils/ironTheme";
+import { iron, hybridType } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 
 export type RangeSliderOption<T extends string> = { key: T; short: string; label: string; marked: boolean };
@@ -100,7 +100,7 @@ export function RangeSlider<T extends string>({ options, value, onChange, access
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
   wrap: { gap: 2 },
-  label: { color: palette.ink, fontSize: 14, fontWeight: "700", textAlign: "center", paddingBottom: spacing.xs, ...iron({ ...ironType.label, fontSize: 15 }) },
+  label: { color: palette.ink, fontSize: 14, fontWeight: "700", textAlign: "center", paddingBottom: spacing.xs, ...iron({ ...hybridType.label, fontSize: 15 }) },
   track: { height: 36, justifyContent: "center", ...(Platform.OS === "web" ? { cursor: "pointer", touchAction: "pan-y", userSelect: "none" } as object : {}) },
   inner: { position: "absolute", left: inset, right: inset, top: 0, bottom: 0, justifyContent: "center" },
   rail: { position: "absolute", left: 0, right: 0, height: 4, borderRadius: 2, backgroundColor: palette.border, ...iron({ backgroundColor: palette.surfaceAlt }) },

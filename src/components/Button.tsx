@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, StyleProp, View, ViewStyle } 
 
 import { Body } from "@/components/Text";
 import { createThemedStyles } from "@/utils/themedStyles";
-import { iron, ironMetrics, ironType, isIron } from "@/utils/ironTheme";
+import { iron, hybridMetrics, hybridType, isIron } from "@/utils/ironTheme";
 import { spacing } from "@/utils/theme";
 import { pressableFeedback, touchHitSlop } from "@/utils/touch";
 
@@ -60,7 +60,7 @@ export function Button({
       ])}
     >
       {loading ? <ActivityIndicator color={color} /> : Icon ? <Icon size={iconSize} color={color} /> : null}
-      <Body numberOfLines={1} style={[styles.label, size === "sm" && styles.labelSmall, size === "lg" && styles.labelLarge, { color }]}>{label}</Body>
+      <Body numberOfLines={isIron ? 2 : 1} style={[styles.label, size === "sm" && styles.labelSmall, size === "lg" && styles.labelLarge, { color }]}>{label}</Body>
       {TrailingIcon ? <View style={styles.trailing}><TrailingIcon size={iconSize} color={color} /></View> : null}
     </Pressable>
   );
@@ -74,21 +74,23 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
     gap: spacing.sm,
     borderRadius: 12,
     borderWidth: 1,
+    // Large text wraps to a second line instead of cutting the action short.
+    ...iron({ paddingVertical: 6 }),
     borderColor: "transparent",
     alignSelf: "flex-start",
-    ...iron({ borderRadius: ironMetrics.radius })
+    ...iron({ borderRadius: hybridMetrics.radius })
   },
-  sm: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: 10, ...iron({ borderRadius: ironMetrics.radius }) },
+  sm: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: 10, ...iron({ borderRadius: 18 }) },
   md: { minHeight: 44, paddingHorizontal: spacing.lg, ...iron({ minHeight: 48 }) },
-  lg: { minHeight: 52, paddingHorizontal: spacing.xl, ...iron({ minHeight: ironMetrics.button }) },
+  lg: { minHeight: 52, paddingHorizontal: spacing.xl, ...iron({ minHeight: hybridMetrics.button }) },
   primary: { backgroundColor: palette.action },
-  secondary: { backgroundColor: palette.surfaceAlt, borderColor: palette.border, ...iron({ backgroundColor: "transparent" }) },
+  secondary: { backgroundColor: palette.surfaceAlt, borderColor: palette.border, ...iron({ borderColor: "transparent" }) },
   ghost: { backgroundColor: "transparent", paddingHorizontal: spacing.sm },
-  danger: { backgroundColor: "transparent", borderColor: palette.border },
+  danger: { backgroundColor: "transparent", borderColor: palette.border, ...iron({ backgroundColor: palette.surfaceAlt, borderColor: "transparent" }) },
   fullWidth: { alignSelf: "stretch" },
   disabled: { opacity: 0.45 },
-  label: { fontSize: 15, lineHeight: 20, fontWeight: "700", textAlign: "center", flexShrink: 1, ...iron({ ...ironType.button, fontSize: 17, lineHeight: 20 }) },
-  labelLarge: iron({ fontSize: 22, lineHeight: 24 }),
-  labelSmall: { fontSize: 13, lineHeight: 18, ...iron({ fontSize: 14, lineHeight: 17, letterSpacing: 1 }) },
+  label: { fontSize: 15, lineHeight: 20, fontWeight: "700", textAlign: "center", flexShrink: 1, ...iron({ ...hybridType.headline, fontSize: 17, lineHeight: 20 }) },
+  labelLarge: iron({ fontSize: 19, lineHeight: 24 }),
+  labelSmall: { fontSize: 13, lineHeight: 18, ...iron({ fontSize: 15, lineHeight: 20 }) },
   trailing: { marginLeft: -2 }
 }));

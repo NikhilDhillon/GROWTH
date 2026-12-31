@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { Body } from "@/components/Text";
 import { confirmHaptic } from "@/utils/haptics";
+import { hybridMetrics, hybridType, iron } from "@/utils/ironTheme";
 import { createThemedStyles } from "@/utils/themedStyles";
 import { spacing } from "@/utils/theme";
 
@@ -43,8 +44,9 @@ export function HoldButton({ label, onConfirm, disabled = false, holdMs = 900 }:
 }
 
 const useStyles = createThemedStyles((palette) => StyleSheet.create({
-  button: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: palette.danger, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.md, overflow: "hidden" },
+  button: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: palette.danger, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.md, overflow: "hidden",
+    ...iron({ minHeight: hybridMetrics.button, borderRadius: hybridMetrics.radius, borderWidth: 0, backgroundColor: palette.surfaceAlt, paddingVertical: 6 }) },
   fill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: palette.danger, opacity: 0.22 },
-  text: { color: palette.danger, fontWeight: "800" },
+  text: { color: palette.danger, fontWeight: "800", ...iron({ ...hybridType.headline, textAlign: "center" as const }) },
   disabled: { opacity: 0.45 }
 }));
