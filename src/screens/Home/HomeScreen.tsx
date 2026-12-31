@@ -347,7 +347,7 @@ export function HomeScreen() {
         <GroupedList>
           {/* Two buttons side by side, not one inside the other, so VoiceOver reaches both. */}
           <View style={styles.bodyRow}>
-            <View style={styles.bodyRowMain}><ListRow title="Bodyweight" subtitle={weighInText} accessibilityHint="Opens your weight trend" onPress={() => navigation.navigate("Bodyweight")} /></View>
+            <View style={styles.bodyRowMain}><ListRow title="Bodyweight" subtitle={weighInText} accessibilityHint="Opens your weight trend" chevron={false} onPress={() => navigation.navigate("Bodyweight")} /></View>
             <Pressable accessibilityRole="button" accessibilityLabel="Weigh in" onPress={() => navigation.navigate("BodyCheckIn", { checkInId: undefined })} hitSlop={{ top: 6, bottom: 6 }} style={pressableFeedback(styles.checkIn)}>
               <Body maxFontSizeMultiplier={1.5} style={styles.checkInText}>Weigh in</Body>
             </Pressable>

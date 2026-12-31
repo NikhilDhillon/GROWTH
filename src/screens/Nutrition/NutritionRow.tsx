@@ -66,7 +66,7 @@ export function NutritionRow({ inList = false }: { inList?: boolean }) {
           {isIron ? <Body style={styles.title}>Nutrition</Body> : <Label>Nutrition</Label>}
           <Body numberOfLines={1} style={summary.empty ? styles.empty : styles.value}>{summary.text}</Body>
         </View>
-        <ChevronRight size={20} color={isIron ? palette.tertiary : palette.muted} strokeWidth={2.2} />
+        {isIron ? null : <ChevronRight size={20} color={palette.muted} strokeWidth={2.2} />}
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Add food" hitSlop={touchHitSlop} onPress={() => navigation.navigate("Nutrition", { add: "food" })} style={pressableFeedback(styles.add)}>
         <Plus size={20} color={palette.accent} strokeWidth={2.4} />
