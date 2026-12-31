@@ -345,10 +345,13 @@ export function HomeScreen() {
         </View> : null}
         <SectionHeader title="Body and food" />
         <GroupedList>
-          <ListRow title="Bodyweight" subtitle={weighInText}
-            trailing={<Pressable accessibilityRole="button" accessibilityLabel="Body check-in" onPress={() => navigation.navigate("BodyCheckIn", { checkInId: undefined })} hitSlop={{ top: 6, bottom: 6 }} style={pressableFeedback(styles.checkIn)}>
+          {/* Two buttons side by side, not one inside the other, so VoiceOver reaches both. */}
+          <View style={styles.bodyRow}>
+            <View style={styles.bodyRowMain}><ListRow title="Bodyweight" subtitle={weighInText} accessibilityHint="Opens your weight trend" onPress={() => navigation.navigate("Bodyweight")} /></View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Weigh in" onPress={() => navigation.navigate("BodyCheckIn", { checkInId: undefined })} hitSlop={{ top: 6, bottom: 6 }} style={pressableFeedback(styles.checkIn)}>
               <Body maxFontSizeMultiplier={1.5} style={styles.checkInText}>Weigh in</Body>
-            </Pressable>} />
+            </Pressable>
+          </View>
           <NutritionRow inList />
         </GroupedList>
         {splitSheet}
@@ -540,6 +543,8 @@ const useStyles = createThemedStyles((palette) => StyleSheet.create({
   sheetList: { gap: spacing.sm, paddingBottom: spacing.lg },
   sheetOverline: { color: palette.muted, ...hybridType.callout, fontWeight: "600", paddingHorizontal: 4, marginTop: spacing.sm },
   ironDetail: { color: palette.muted, ...hybridType.footnote },
+  bodyRow: { flexDirection: "row", alignItems: "center", paddingRight: spacing.lg },
+  bodyRowMain: { flex: 1, minWidth: 0 },
   ironActions: { gap: spacing.xs },
   actionsAfterTitle: { marginTop: spacing.sm },
   ironError: { color: palette.danger, ...hybridType.footnote },

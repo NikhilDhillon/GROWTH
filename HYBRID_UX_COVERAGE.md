@@ -66,7 +66,7 @@ Every Hybrid surface on iOS and Android, reconciled against the code. Classic an
 | T5 | No split yet | Today | `Home/HomeScreen.tsx` | Start anyway | "Your session" | Start empty, or set up a split | IVT | light, compact phone | – |
 | T6 | Week strip | Today | `Home/HomeScreen.tsx` | See the week | Planned and rest days look alike | Planned days outlined, legend spoken | IV | trained, planned, rest, empty | – |
 | T7 | Recent wins | Today | `Home/HomeScreen.tsx` | See what improved | "e1RM", glyph plus trophy | Removed 2026-12-31 | – | – | – |
-| T8 | Body and nutrition rows | Today | `Home/HomeScreen.tsx, NutritionRow.tsx` | Quick weigh-in or food | Check-in target 32 pt | 44 pt targets | IV | weighed in, not yet, large text | – |
+| T8 | Body and nutrition rows | Today | `Home/HomeScreen.tsx, NutritionRow.tsx` | Quick weigh-in or food | Check-in target 32 pt | 44 pt targets; the bodyweight row opens the trend | IV | weighed in, not yet, large text | – |
 | T9 | Start a workout sheet | Choose a different workout | `Home/HomeScreen.tsx` | Pick another session | Good | Keep, tidy labels | KVT | with a split, without, large text | – |
 | T10 | Split editor sheet | Edit split | `Home/SplitEditorSheet.tsx` | Plan the week | "in Social", 36 pt chips | Friends wording, 44 pt chips | IVT | light, compact phone | Suggested week, today's chips. Its last spacing fix was not photographed |
 | T11 | Start failed / saved draft | Start error | `Home/HomeScreen.tsx` | Recover the draft | Works | Keep | K | – | Unit-tested only |
